@@ -76,3 +76,16 @@ quên mật khẩu (email OTP xuất hiện trong Mailpit).
 | `feature:tickets` `BuyTicketViewModelTest` | Thử lại sau lỗi mạng dùng **cùng** Idempotency-Key; đổi đơn → key mới; số lượng 1–10 |
 | `feature:auth` `LoginTest` | Đăng nhập sai hiển thị thông báo server và xoá mật khẩu; nút đăng nhập chỉ bật khi hợp lệ (Compose UI test, Robolectric) |
 | `core:designsystem` `DynamicQrTest` | QR động hiển thị ảnh mã; lỗi lấy QR hiển thị thông báo |
+
+## Smoke test app thật trên emulator (Android 15, API 35, x86_64)
+
+| Bước | Kết quả |
+| --- | --- |
+| Mở app, chưa có phiên | Màn đăng nhập hiển thị đúng design system |
+| Đăng nhập email sai định dạng | Server trả 422 qua HTTPS (CA pinning hoạt động), app hiển thị lỗi |
+| Đăng nhập `visitor@park.local` | `POST /auth/login` 200 → `GET /users/me` 200 → trang chủ đúng quyền VISITOR (không có ô Quét QR/Quản trị) |
+| Vé của tôi | `GET /tickets?limit=100&offset=0` 200, hiển thị 2 vé "Đang trong công viên" |
+| Mở QR ra cổng | `GET /tickets/2/qr` 200; ảnh chụp màn hình bị đen hoàn toàn (`FLAG_SECURE`) |
+| Để màn QR mở | QR tự làm mới sau ~46 giây (14:22:47 → 14:23:33) |
+
+Bản release (`assembleRelease`, R8 bật) build thành công.
