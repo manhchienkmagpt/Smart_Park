@@ -1,0 +1,103 @@
+name: park
+
+services:
+  db:
+    image: postgres:17.2-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: park
+      POSTGRES_USER: park
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Chạy python infra/scripts/init_env.py để tạo .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "park", "-d", "park"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    # Không mở cổng DB ra máy host: chỉ API trong mạng nội bộ Docker truy cập được
+
+  # Sinh CA + chứng chỉ TLS một lần (bỏ qua nếu đã có)
+  init:
+    build:
+      context: ./backend
+      target: runtime
+    image: park-api:1.0
+    entrypoint: ["python", "-m", "app.scripts.gen_certs"]
+    environment:
+      CERT_DIR: /certs
+      CERT_SANS: ${CERT_SANS:-localhost,127.0.0.1,10.0.2.2}
+    volumes:
+      - ./infra/certs:/certs
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      target: runtime
+    image: park-api:1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENV: production
+      DATABASE_URL: postgresql+asyncpg://park:${POSTGRES_PASSWORD}@db:5432/park
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      QR_PRIVATE_KEY_PATH: /keys/qr_ed25519.pem
+      RUN_SEED: "true"
+    volumes:
+      - qrkeys:/keys
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Reverse proxy kết thúc TLS — điểm vào duy nhất từ bên ngoài
+  nginx:
+    image: nginx:1.27.3-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # Chỉ mount cert/key của server; khoá CA (infra/certs/private) không vào container Nginx
+      - ./infra/certs/server:/etc/nginx/certs:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+
+  # Hộp thư giả lập để xem email OTP quên mật khẩu: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  # docker compose --profile test run --rm tests
+  tests:
+    profiles: ["test"]
+    build:
+      context: ./backend
+      target: test
+    env_file: ./backend/tests/test.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://park:${POSTGRES_PASSWORD}@db:5432/park_test
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  qrkeys:

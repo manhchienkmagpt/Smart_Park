@@ -10,7 +10,7 @@ description: Quy tắc xác thực của đề tài công viên giải trí — 
 ## Mật khẩu — Argon2id (ASVS 6.2, 11.4)
 - Dùng `argon2-cffi` `PasswordHasher(type=Type.ID, time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, salt_len=16)`. Không tự cài thuật toán, không dùng bcrypt/SHA cho mật khẩu.
 - Khi đăng nhập thành công gọi `check_needs_rehash` và cập nhật hash nếu tham số thay đổi.
-- Chính sách: 8–128 ký tự, có chữ và số, không trùng email. Không cắt ngắn mật khẩu.
+- Chính sách (ASVS 6.2.1, 6.2.4, 6.2.5, 6.2.8, 6.2.11): 8–128 ký tự; **không** bắt buộc thành phần ký tự; từ chối mật khẩu nằm trong danh sách 10.000 mật khẩu phổ biến (`backend/app/data/common_passwords.txt`) hoặc chứa từ theo ngữ cảnh (phần trước @ của email, "park", "congvien"). Không cắt ngắn, không đổi hoa/thường mật khẩu.
 - Khi email không tồn tại vẫn chạy verify với một hash giả để thời gian phản hồi đồng đều (chống dò tài khoản).
 
 ## Đăng nhập & khoá tài khoản (ASVS 6.3, 2.4)
