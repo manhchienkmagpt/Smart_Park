@@ -1,0 +1,43 @@
+# Secrets & generated keys
+.env
+infra/certs/
+infra/keys/
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+# CA của dự án được sinh khi chạy, app Android copy vào lúc build
+android/app/src/main/res/raw/park_ca.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Android / Gradle / Kotlin
+.gradle/
+build/
+local.properties
+.kotlin/
+captures/
+*.apk
+*.aab
+.externalNativeBuild/
+.cxx/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/settings.local.json
