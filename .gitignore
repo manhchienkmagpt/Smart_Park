@@ -8,7 +8,7 @@ infra/keys/
 *.jks
 *.keystore
 # CA của dự án được sinh khi chạy, app Android copy vào lúc build
-android/app/src/main/res/raw/park_ca.*
+android/core/network/src/main/res/raw/park_ca.*
 
 # Python
 __pycache__/

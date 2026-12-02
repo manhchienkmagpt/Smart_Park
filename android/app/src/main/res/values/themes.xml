@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Park" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#FFFFF1F2</item>
+    </style>
+</resources>
