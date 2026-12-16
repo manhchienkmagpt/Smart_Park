@@ -73,6 +73,8 @@ data class QueueControlUiState(
     val lastCalled: List<QueueEntry> = emptyList(),
     val isBusy: Boolean = false,
     val error: String? = null,
+    val message: String? = null,
+    val isWarningMessage: Boolean = false,
 )
 
 @HiltViewModel
@@ -109,10 +111,21 @@ internal class QueueControlViewModel @Inject constructor(
         _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
             staff.callNext(id)
-                .onSuccess { called -> _uiState.update { it.copy(lastCalled = called) } }
+                .onSuccess { called ->
+                    _uiState.update {
+                        it.copy(
+                            lastCalled = called,
+                            message = if (called.isEmpty()) "Chưa có khách nào đang chờ"
+                            else "Đã mời ${called.size} khách vào lượt tiếp theo",
+                            isWarningMessage = called.isEmpty(),
+                        )
+                    }
+                }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
             _uiState.update { it.copy(isBusy = false) }
             refresh()
         }
     }
+
+    fun messageShown() = _uiState.update { it.copy(message = null) }
 }

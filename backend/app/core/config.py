@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     PARK_TIMEZONE: str = "Asia/Ho_Chi_Minh"
     PARK_DEFAULT_OPEN: time = time(8, 0)
     PARK_DEFAULT_CLOSE: time = time(22, 0)
+    # Demo switch: bỏ qua giới hạn giờ vào/ra cổng; ngày nghỉ vẫn được tôn trọng.
+    PARK_ENFORCE_OPENING_HOURS: bool = True
 
     # Email (Mailpit khi demo). Để trống => lưu vào bộ nhớ (dùng cho test)
     SMTP_HOST: str = ""

@@ -1,28 +1,41 @@
 package vn.atbm.park.feature.tickets
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -38,16 +51,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.atbm.park.core.data.TicketRepository
 import vn.atbm.park.core.data.WalletRepository
+import vn.atbm.park.core.designsystem.component.ChipTone
 import vn.atbm.park.core.designsystem.component.CollectEffects
 import vn.atbm.park.core.designsystem.component.ErrorBanner
+import vn.atbm.park.core.designsystem.component.IconBadge
 import vn.atbm.park.core.designsystem.component.LoadingBox
 import vn.atbm.park.core.designsystem.component.ParkScaffold
 import vn.atbm.park.core.designsystem.component.PrimaryButton
 import vn.atbm.park.core.designsystem.component.SectionCard
+import vn.atbm.park.core.designsystem.component.StatusChip
 import vn.atbm.park.core.designsystem.display
 import vn.atbm.park.core.designsystem.formatVnd
 import vn.atbm.park.core.designsystem.parkToday
 import vn.atbm.park.core.model.TicketType
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
@@ -119,64 +136,210 @@ internal class BuyTicketViewModel @Inject constructor(
     }
 }
 
+private fun DayOfWeek.shortVi(): String = when (this) {
+    DayOfWeek.MONDAY -> "T2"
+    DayOfWeek.TUESDAY -> "T3"
+    DayOfWeek.WEDNESDAY -> "T4"
+    DayOfWeek.THURSDAY -> "T5"
+    DayOfWeek.FRIDAY -> "T6"
+    DayOfWeek.SATURDAY -> "T7"
+    DayOfWeek.SUNDAY -> "CN"
+}
+
 @Composable
 internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
     val vm: BuyTicketViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
     CollectEffects(vm.done) { onDone(it) }
-    ParkScaffold("Mua vé tham quan", onBack = onBack) { padding ->
+    val insufficientBalance = s.balance != null && s.balance!! < s.total
+
+    ParkScaffold(
+        title = "Mua vé tham quan",
+        subtitle = "Thanh toán tức thì qua ví nội bộ",
+        onBack = onBack,
+        bottomBar = {
+            if (!s.isLoading) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column {
+                                    Text(
+                                        "Tổng thanh toán (${s.quantity} vé)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        formatVnd(s.total),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                s.balance?.let { bal ->
+                                    StatusChip(
+                                        text = "Ví: ${formatVnd(bal)}",
+                                        tone = if (insufficientBalance) ChipTone.Danger else ChipTone.Success,
+                                    )
+                                }
+                            }
+                            if (insufficientBalance) {
+                                Text(
+                                    "Số dư ví chưa đủ cho đơn này — hãy nạp thêm trong mục Ví nếu thanh toán bị từ chối.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            PrimaryButton(
+                                text = "Thanh toán • ${formatVnd(s.total)}",
+                                onClick = vm::purchase,
+                                enabled = s.canPurchase,
+                                loading = s.isPurchasing,
+                                leadingIcon = Icons.Filled.AccountBalanceWallet,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
         if (s.isLoading) {
             LoadingBox(Modifier.padding(padding))
             return@ParkScaffold
         }
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("1. Chọn loại vé", style = MaterialTheme.typography.titleMedium)
+            Text("1. Chọn hạng vé", style = MaterialTheme.typography.titleMedium)
             s.types.forEach { type ->
-                SectionCard(
-                    Modifier.selectable(selected = type.id == s.selectedTypeId, role = Role.RadioButton) { vm.selectType(type.id) },
+                val selected = type.id == s.selectedTypeId
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = selected, role = Role.RadioButton) { vm.selectType(type.id) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.surface,
+                    ),
+                    border = BorderStroke(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = type.id == s.selectedTypeId, onClick = null)
-                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        IconBadge(icon = Icons.Filled.ConfirmationNumber)
+                        Column(Modifier.weight(1f)) {
                             Text(type.name, style = MaterialTheme.typography.titleMedium)
-                            Text(type.description, style = MaterialTheme.typography.bodySmall)
+                            if (type.description.isNotBlank()) {
+                                Text(
+                                    type.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        Text(formatVnd(type.price), style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            formatVnd(type.price),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
-            Text("2. Ngày tham quan", style = MaterialTheme.typography.titleMedium)
+
+            Text("2. Chọn ngày tham quan", style = MaterialTheme.typography.titleMedium)
             val today = parkToday()
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 2.dp),
+            ) {
                 items((0L..13L).map { today.plusDays(it) }) { day ->
-                    FilterChip(
-                        selected = day == s.visitDate,
+                    val selected = day == s.visitDate
+                    Surface(
                         onClick = { vm.selectDate(day) },
-                        label = { Text(if (day == today) "Hôm nay" else day.display().take(5)) },
-                    )
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                    ) {
+                        Column(
+                            Modifier.width(76.dp).padding(vertical = 10.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                if (day == today) "Hôm nay" else day.dayOfWeek.shortVi(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                day.display().take(5),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                 }
             }
-            Text("3. Số lượng", style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                FilledTonalIconButton(onClick = { vm.changeQuantity(-1) }, enabled = s.quantity > 1) {
-                    Icon(Icons.Filled.Remove, "Giảm")
-                }
-                Text("${s.quantity}", style = MaterialTheme.typography.headlineMedium)
-                FilledTonalIconButton(onClick = { vm.changeQuantity(1) }, enabled = s.quantity < 10) {
-                    Icon(Icons.Filled.Add, "Tăng")
+
+            Text("3. Số lượng vé", style = MaterialTheme.typography.titleMedium)
+            SectionCard {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        Text("Số khách tham quan", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Tối đa 10 vé mỗi lần đặt • Ngày ${s.visitDate.display()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        FilledTonalIconButton(onClick = { vm.changeQuantity(-1) }, enabled = s.quantity > 1) {
+                            Icon(Icons.Filled.Remove, "Giảm")
+                        }
+                        Text("${s.quantity}", style = MaterialTheme.typography.headlineMedium)
+                        FilledTonalIconButton(onClick = { vm.changeQuantity(1) }, enabled = s.quantity < 10) {
+                            Icon(Icons.Filled.Add, "Tăng")
+                        }
+                    }
                 }
             }
-            SectionCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                Text("Tổng thanh toán: ${formatVnd(s.total)}", style = MaterialTheme.typography.titleLarge)
-                s.balance?.let { Text("Số dư ví hiện tại: ${formatVnd(it)}") }
-                Text("Ngày ${s.visitDate.display()} • thanh toán bằng ví nội bộ", style = MaterialTheme.typography.bodySmall)
-            }
+
             ErrorBanner(s.error)
-            PrimaryButton("Thanh toán", vm::purchase, enabled = s.canPurchase, loading = s.isPurchasing)
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

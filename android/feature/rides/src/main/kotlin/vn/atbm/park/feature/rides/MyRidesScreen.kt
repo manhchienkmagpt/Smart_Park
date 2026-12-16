@@ -1,26 +1,44 @@
 package vn.atbm.park.feature.rides
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -35,10 +53,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.atbm.park.core.data.RideRepository
 import vn.atbm.park.core.designsystem.component.ChipTone
+import vn.atbm.park.core.designsystem.component.EmptyState
 import vn.atbm.park.core.designsystem.component.ErrorBanner
 import vn.atbm.park.core.designsystem.component.ParkScaffold
 import vn.atbm.park.core.designsystem.component.SectionCard
 import vn.atbm.park.core.designsystem.component.StatusChip
+import vn.atbm.park.core.designsystem.component.TicketPassCard
+import vn.atbm.park.core.designsystem.component.resolveColors
 import vn.atbm.park.core.designsystem.displayDateTime
 import vn.atbm.park.core.designsystem.displayTime
 import vn.atbm.park.core.model.Booking
@@ -53,6 +74,7 @@ data class MyRidesUiState(
     val queue: List<QueueEntry> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null,
+    val message: String? = null,
 )
 
 @HiltViewModel
@@ -69,21 +91,27 @@ internal class MyRidesViewModel @Inject constructor(private val repository: Ride
             val queue = async { repository.myQueue() }
             val b = bookings.await()
             val q = queue.await()
-            _uiState.update {
+            _uiState.update { prev ->
                 MyRidesUiState(
-                    bookings = b.getOrDefault(emptyList()), queue = q.getOrDefault(emptyList()), isLoading = false,
+                    bookings = b.getOrDefault(emptyList()),
+                    queue = q.getOrDefault(emptyList()),
+                    isLoading = false,
                     error = (b.exceptionOrNull() ?: q.exceptionOrNull())?.message,
+                    message = prev.message,
                 )
             }
         }
     }
 
-    fun cancelBooking(id: Long) = act { repository.cancelBooking(id).map { } }
-    fun leaveQueue(id: Long) = act { repository.leaveQueue(id) }
+    fun cancelBooking(id: Long) = act("Đã huỷ lượt đặt chỗ") { repository.cancelBooking(id).map { } }
+    fun leaveQueue(id: Long) = act("Đã rời hàng chờ") { repository.leaveQueue(id) }
+    fun messageShown() = _uiState.update { it.copy(message = null) }
 
-    private fun act(block: suspend () -> Result<Unit>) {
+    private fun act(successMsg: String, block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
-            block().onFailure { e -> _uiState.update { it.copy(error = e.message) } }
+            block()
+                .onSuccess { _uiState.update { it.copy(message = successMsg) } }
+                .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
             refresh()
         }
     }
@@ -93,50 +121,183 @@ internal class MyRidesViewModel @Inject constructor(private val repository: Ride
 internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQueueQr: (Long) -> Unit) {
     val vm: MyRidesViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
-    ParkScaffold("Lượt chơi của tôi", onBack = onBack,
-        actions = { IconButton(onClick = vm::refresh) { Icon(Icons.Filled.Refresh, "Làm mới") } }) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (s.isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            item { ErrorBanner(s.error, onRetry = vm::refresh) }
-            item { Text("Hàng chờ ảo", style = MaterialTheme.typography.titleMedium) }
-            if (s.queue.isEmpty()) item { Text("Bạn chưa xếp hàng trò chơi nào", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(s.queue, key = { "q${it.id}" }) { e ->
-                SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(e.rideName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        if (e.status == QueueStatus.CALLED) StatusChip("Đến lượt!", ChipTone.Success)
-                        else StatusChip("Vị trí #${e.position ?: "-"}", ChipTone.Info)
-                    }
-                    if (e.status == QueueStatus.WAITING) Text("Ước tính ~${e.estimatedWaitMinutes ?: 0} phút")
-                    e.calledAt?.let { Text("Được gọi lúc ${it.displayTime()} — vào cổng trò chơi trong 10 phút") }
-                    Row {
-                        if (e.status == QueueStatus.CALLED) Button(onClick = { onQueueQr(e.id) }) { Text("Mở QR vào trò chơi") }
-                        TextButton(onClick = { vm.leaveQueue(e.id) }) { Text("Rời hàng") }
-                    }
+    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(s.message) {
+        s.message?.let {
+            snackbar.showSnackbar(it)
+            vm.messageShown()
+        }
+    }
+
+    ParkScaffold(
+        title = "Lượt chơi của tôi",
+        subtitle = "${s.queue.size} hàng chờ • ${s.bookings.size} lịch đặt",
+        onBack = onBack,
+        snackbarHostState = snackbar,
+        actions = {
+            IconButton(onClick = vm::refresh) { Icon(Icons.Filled.Refresh, "Làm mới") }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            SingleChoiceSegmentedButtonRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                SegmentedButton(
+                    selected = tabIndex == 0,
+                    onClick = { tabIndex = 0 },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                ) {
+                    Text("Hàng chờ ảo (${s.queue.size})")
+                }
+                SegmentedButton(
+                    selected = tabIndex == 1,
+                    onClick = { tabIndex = 1 },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                ) {
+                    Text("Lượt đã đặt (${s.bookings.size})")
                 }
             }
-            item { Text("Lượt đã đặt", style = MaterialTheme.typography.titleMedium) }
-            if (s.bookings.isEmpty()) item { Text("Chưa có lượt đặt nào", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(s.bookings, key = { "b${it.id}" }) { b ->
-                val (label, tone) = when (b.status) {
-                    BookingStatus.BOOKED -> "Đã đặt" to ChipTone.Info
-                    BookingStatus.USED -> "Đã chơi" to ChipTone.Success
-                    BookingStatus.CANCELLED -> "Đã huỷ" to ChipTone.Neutral
-                }
-                SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(b.rideName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        StatusChip(label, tone)
+
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (s.isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item { ErrorBanner(s.error, onRetry = vm::refresh) }
+
+                if (tabIndex == 0) {
+                    if (s.queue.isEmpty() && !s.isLoading) {
+                        item {
+                            EmptyState(
+                                title = "Chưa xếp hàng trò chơi nào",
+                                message = "Mở chi tiết một trò chơi đang hoạt động để lấy số thứ tự hàng chờ ảo.",
+                                icon = Icons.Filled.Groups,
+                            )
+                        }
                     }
-                    Text("${b.startAt.displayDateTime()} – ${b.endAt.displayTime()}")
-                    if (b.status == BookingStatus.BOOKED && b.endAt.isAfter(Instant.now())) {
-                        Row {
-                            Button(onClick = { onBookingQr(b.id) }) { Text("Mở QR") }
-                            TextButton(onClick = { vm.cancelBooking(b.id) }) { Text("Huỷ lượt") }
+                    items(s.queue, key = { "q${it.id}" }) { e ->
+                        val isCalled = e.status == QueueStatus.CALLED
+                        val tone = if (isCalled) ChipTone.Success else ChipTone.Info
+                        TicketPassCard(
+                            accentStripeColor = tone.resolveColors().content,
+                            upperContent = {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "HÀNG CHỜ ẢO • #${e.id}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatusChip(
+                                        text = if (isCalled) "Đến lượt bạn!" else "Vị trí #${e.position ?: "-"}",
+                                        tone = tone,
+                                    )
+                                }
+                                Text(e.rideName, style = MaterialTheme.typography.titleLarge)
+                                if (e.status == QueueStatus.WAITING) {
+                                    Text(
+                                        "Thời gian chờ ước tính: ~${e.estimatedWaitMinutes ?: 0} phút",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                e.calledAt?.let {
+                                    Text(
+                                        "Được gọi lúc ${it.displayTime()} — vui lòng quét QR tại cổng trò chơi trong 10 phút.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tone.resolveColors().content,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            },
+                            stubContent = {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    if (isCalled) {
+                                        Button(
+                                            onClick = { onQueueQr(e.id) },
+                                            shape = MaterialTheme.shapes.small,
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        ) {
+                                            Icon(Icons.Filled.QrCode2, null, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Mở QR vào trò chơi", fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        Text(
+                                            "Mã QR mở khi nhân viên gọi tới lượt",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { vm.leaveQueue(e.id) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Text("Rời hàng", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    if (s.bookings.isEmpty() && !s.isLoading) {
+                        item {
+                            EmptyState(
+                                title = "Chưa có lượt đặt trước",
+                                message = "Chọn khung giờ trong trang chi tiết trò chơi để giữ chỗ trước.",
+                                icon = Icons.AutoMirrored.Filled.EventNote,
+                            )
+                        }
+                    }
+                    items(s.bookings, key = { "b${it.id}" }) { b ->
+                        val (label, tone) = when (b.status) {
+                            BookingStatus.BOOKED -> "Đã đặt chỗ" to ChipTone.Info
+                            BookingStatus.USED -> "Đã tham gia" to ChipTone.Success
+                            BookingStatus.CANCELLED -> "Đã huỷ" to ChipTone.Neutral
+                        }
+                        val canUse = b.status == BookingStatus.BOOKED && b.endAt.isAfter(Instant.now())
+                        SectionCard {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(b.rideName, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                StatusChip(label, tone)
+                            }
+                            Text(
+                                "Khung giờ: ${b.startAt.displayDateTime()} – ${b.endAt.displayTime()}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (canUse) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Button(
+                                        onClick = { onBookingQr(b.id) },
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Icon(Icons.Filled.QrCode2, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Mở QR lượt chơi", fontWeight = FontWeight.Bold)
+                                    }
+                                    TextButton(
+                                        onClick = { vm.cancelBooking(b.id) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Text("Huỷ lượt", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

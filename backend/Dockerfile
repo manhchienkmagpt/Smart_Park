@@ -18,6 +18,7 @@ RUN addgroup --system --gid 1001 appgroup && \
     mkdir -p /keys /certs && chown 1001:1001 /keys /certs
 COPY --from=build --chown=1001:1001 /opt/venv /opt/venv
 COPY --chown=1001:1001 alembic.ini start.sh ./
+RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh
 COPY --chown=1001:1001 alembic ./alembic
 COPY --chown=1001:1001 app ./app
 ENV PATH="/opt/venv/bin:$PATH" \

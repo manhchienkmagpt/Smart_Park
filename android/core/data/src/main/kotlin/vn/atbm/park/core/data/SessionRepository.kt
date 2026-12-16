@@ -21,6 +21,7 @@ import vn.atbm.park.core.network.dto.RegisterRequest
 import vn.atbm.park.core.network.dto.ResetPasswordRequest
 import vn.atbm.park.core.network.dto.TokenResponse
 import vn.atbm.park.core.network.dto.UpdateProfileRequest
+import vn.atbm.park.core.network.dto.VerifyOtpRequest
 import vn.atbm.park.core.security.AuthTokens
 import vn.atbm.park.core.security.TokenStore
 import javax.inject.Inject
@@ -41,6 +42,7 @@ interface SessionRepository {
     suspend fun login(email: String, password: String): Result<User>
     suspend fun register(email: String, password: String, fullName: String, phone: String?): Result<Unit>
     suspend fun forgotPassword(email: String): Result<String>
+    suspend fun verifyResetCode(email: String, otp: String): Result<String>
     suspend fun resetPassword(email: String, otp: String, newPassword: String): Result<String>
     suspend fun changePassword(current: String, new: String): Result<Unit>
     suspend fun updateProfile(fullName: String, phone: String?): Result<User>
@@ -102,6 +104,9 @@ internal class DefaultSessionRepository @Inject constructor(
 
     override suspend fun forgotPassword(email: String) =
         apiCall { api.forgotPassword(ForgotPasswordRequest(email.trim())).message }
+
+    override suspend fun verifyResetCode(email: String, otp: String) =
+        apiCall { api.verifyResetCode(VerifyOtpRequest(email.trim(), otp.trim())).message }
 
     override suspend fun resetPassword(email: String, otp: String, newPassword: String) =
         apiCall { api.resetPassword(ResetPasswordRequest(email.trim(), otp.trim(), newPassword)).message }

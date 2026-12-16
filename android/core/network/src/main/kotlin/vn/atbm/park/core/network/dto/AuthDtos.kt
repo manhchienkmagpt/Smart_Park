@@ -21,6 +21,12 @@ data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
 data class ForgotPasswordRequest(val email: String)
 
 @Serializable
+data class VerifyOtpRequest(
+    val email: String,
+    val otp: String,
+)
+
+@Serializable
 data class ResetPasswordRequest(
     val email: String,
     val otp: String,

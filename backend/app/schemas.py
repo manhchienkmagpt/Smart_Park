@@ -58,6 +58,11 @@ class ForgotPasswordIn(BaseModel):
     email: Email
 
 
+class VerifyOtpIn(BaseModel):
+    email: Email
+    otp: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+
+
 class ResetPasswordIn(BaseModel):
     email: Email
     otp: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]

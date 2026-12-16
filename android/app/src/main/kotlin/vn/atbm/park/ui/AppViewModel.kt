@@ -18,7 +18,7 @@ class AppViewModel @Inject constructor(
     val sessionState: StateFlow<SessionState> = session.state
 
     val integrityWarning: String? =
-        if (integrity.looksRooted()) "Thiết bị có dấu hiệu đã root — dữ liệu trên máy có thể không an toàn." else null
+        if (integrity.looksRooted()) "Thiết bị này đã can thiệp hệ thống — hãy cẩn thận khi đăng nhập trên máy lạ." else null
 
     init {
         retry()

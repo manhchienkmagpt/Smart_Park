@@ -1,19 +1,38 @@
 package vn.atbm.park.feature.rides
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Attractions
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -39,15 +62,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.atbm.park.core.data.RideRepository
+import vn.atbm.park.core.designsystem.component.ChipTone
 import vn.atbm.park.core.designsystem.component.ErrorBanner
+import vn.atbm.park.core.designsystem.component.IconBadge
 import vn.atbm.park.core.designsystem.component.LoadingBox
 import vn.atbm.park.core.designsystem.component.ParkScaffold
 import vn.atbm.park.core.designsystem.component.PrimaryButton
+import vn.atbm.park.core.designsystem.component.RideBannerImage
 import vn.atbm.park.core.designsystem.component.SectionCard
+import vn.atbm.park.core.designsystem.component.StatusChip
 import vn.atbm.park.core.designsystem.display
 import vn.atbm.park.core.designsystem.displayTime
 import vn.atbm.park.core.designsystem.formatVnd
 import vn.atbm.park.core.designsystem.parkToday
+import vn.atbm.park.core.designsystem.theme.ParkTheme
 import vn.atbm.park.core.model.Ride
 import vn.atbm.park.core.model.RideSlot
 import vn.atbm.park.core.model.RideStatus
@@ -129,67 +157,243 @@ internal class RideDetailViewModel @Inject constructor(
 }
 
 @Composable
-internal fun RideDetailRoute(onBack: () -> Unit) {
+private fun InfoPill(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Column {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RideDetailRoute(
+    onBack: () -> Unit,
+    onOpenMyRides: (() -> Unit)? = null,
+) {
     val vm: RideDetailViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.messageShown() } }
+    LaunchedEffect(s.message) {
+        s.message?.let { msg ->
+            vn.atbm.park.core.designsystem.component.LucianToastVisuals(
+                message = msg,
+                actionLabel = if (onOpenMyRides != null) "Xem lượt" else null,
+                onAction = onOpenMyRides,
+            ).let { snackbar.showSnackbar(it) }
+            vm.messageShown()
+        }
+    }
     val ride = s.ride
-    ParkScaffold(ride?.name ?: "Trò chơi", onBack = onBack, snackbarHostState = snackbar) { padding ->
+    ParkScaffold(
+        title = ride?.name ?: "Trò chơi",
+        subtitle = ride?.zone,
+        onBack = onBack,
+        snackbarHostState = snackbar,
+    ) { padding ->
         if (ride == null) {
             if (s.error != null) ErrorBanner(s.error, Modifier.padding(padding).padding(16.dp)) else LoadingBox(Modifier.padding(padding))
             return@ParkScaffold
         }
         val open = ride.status == RideStatus.OPEN
+        val (statusLabel, statusTone) = ride.status.label()
+        val ext = ParkTheme.colors
+
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                AsyncImage(ride.imageUrl, ride.name, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clip(MaterialTheme.shapes.large)
+                        .background(Brush.linearGradient(listOf(ext.heroStart, ext.heroEnd))),
+                ) {
+                    RideBannerImage(
+                        rideName = ride.name,
+                        imageUrl = ride.imageUrl,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    StatusChip(statusLabel, statusTone, Modifier.align(Alignment.TopStart).padding(12.dp))
+                }
             }
+
             item {
                 SectionCard {
-                    Text(ride.description)
-                    Text("Khu vực: ${ride.zone}")
-                    ride.minHeightCm?.let { Text("Chiều cao tối thiểu: $it cm") }
-                    Text("Thời lượng ${ride.durationMinutes} phút • ${ride.capacityPerRun} người/lượt")
-                    Text("Phí: ${if (ride.price == 0L) "Miễn phí" else formatVnd(ride.price)}", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            item {
-                SectionCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                    Text("Xếp hàng ảo", style = MaterialTheme.typography.titleMedium)
-                    Text("${ride.waitingCount} người đang chờ • ~${ride.estimatedWaitMinutes} phút. Cần check-in cổng trước.")
-                    PrimaryButton("Vào hàng chờ", vm::joinQueue, enabled = open, loading = s.joiningQueue)
-                }
-            }
-            item {
-                Text("Đặt lịch theo khung giờ", style = MaterialTheme.typography.titleMedium)
-                val today = parkToday()
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items((0L..6L).map { today.plusDays(it) }) { day ->
-                        FilterChip(selected = day == s.day, onClick = { vm.loadSlots(day) },
-                            label = { Text(if (day == today) "Hôm nay" else day.display().take(5)) })
+                    if (ride.description.isNotBlank()) {
+                        Text(ride.description, style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InfoPill(Icons.Filled.Place, "Khu vực", ride.zone, Modifier.weight(1f))
+                        InfoPill(
+                            Icons.Filled.Payments,
+                            "Phí lượt chơi",
+                            if (ride.price == 0L) "Miễn phí" else formatVnd(ride.price),
+                            Modifier.weight(1f),
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InfoPill(
+                            Icons.Filled.AccessTime,
+                            "Thời lượng",
+                            "${ride.durationMinutes} phút • ${ride.capacityPerRun} chỗ",
+                            Modifier.weight(1f),
+                        )
+                        InfoPill(
+                            Icons.Filled.Straighten,
+                            "Chiều cao",
+                            ride.minHeightCm?.let { "Từ $it cm" } ?: "Mọi lứa tuổi",
+                            Modifier.weight(1f),
+                        )
                     }
                 }
             }
+
+            item {
+                SectionCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        IconBadge(icon = Icons.Filled.Groups)
+                        Column(Modifier.weight(1f)) {
+                            Text("Xếp hàng ảo tại công viên", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (ride.waitingCount == 0) "Hiện không có khách chờ — có thể vào chơi ngay!"
+                                else "${ride.waitingCount} người đang chờ • ước tính ~${ride.estimatedWaitMinutes} phút",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
+                        "Dành cho khách đã quét vé vào cổng công viên trong hôm nay.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    PrimaryButton(
+                        text = if (open) "Vào hàng chờ ảo" else "Trò chơi đang tạm đóng",
+                        onClick = vm::joinQueue,
+                        enabled = open,
+                        loading = s.joiningQueue,
+                    )
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Đặt lịch theo khung giờ", style = MaterialTheme.typography.titleMedium)
+                    val today = parkToday()
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items((0L..6L).map { today.plusDays(it) }) { day ->
+                            val selected = day == s.day
+                            Surface(
+                                onClick = { vm.loadSlots(day) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                            ) {
+                                Column(
+                                    Modifier.width(74.dp).padding(vertical = 8.dp, horizontal = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        if (day == today) "Hôm nay" else "Ngày",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        day.display().take(5),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                        else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item { ErrorBanner(s.error) }
-            if (s.loadingSlots) item { LoadingBox(Modifier.fillMaxWidth().padding(24.dp)) }
-            else if (s.slots.isEmpty()) item { Text("Không còn khung giờ trong ngày này", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(s.slots, key = { it.id }) { slot ->
-                SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${slot.startAt.displayTime()} – ${slot.endAt.displayTime()}",
-                            style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text("Còn ${slot.available}/${slot.capacity}")
+
+            if (s.loadingSlots) {
+                item { LoadingBox(Modifier.fillMaxWidth().padding(24.dp)) }
+            } else if (s.slots.isEmpty()) {
+                item {
+                    SectionCard {
+                        Text(
+                            "Không còn khung giờ mở đặt trước trong ngày ${s.day.display()}.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    OutlinedButton(
-                        onClick = { vm.book(slot) },
-                        enabled = open && slot.available > 0 && s.busySlotId == null,
-                    ) { Text(if (s.busySlotId == slot.id) "Đang đặt..." else "Đặt lượt này") }
+                }
+            }
+
+            items(s.slots, key = { it.id }) { slot ->
+                val ratio = if (slot.capacity > 0) (slot.available.toFloat() / slot.capacity).coerceIn(0f, 1f) else 0f
+                val slotFull = slot.available <= 0
+                SectionCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "${slot.startAt.displayTime()} – ${slot.endAt.displayTime()}",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            StatusChip(
+                                text = if (slotFull) "Hết chỗ" else "Còn ${slot.available}/${slot.capacity} chỗ",
+                                tone = when {
+                                    slotFull -> ChipTone.Danger
+                                    ratio <= 0.25f -> ChipTone.Warning
+                                    else -> ChipTone.Success
+                                },
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        OutlinedButton(
+                            onClick = { vm.book(slot) },
+                            enabled = open && !slotFull && s.busySlotId == null,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                when {
+                                    s.busySlotId == slot.id -> "Đang đặt..."
+                                    slotFull -> "Đã đầy"
+                                    else -> "Đặt lượt"
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { ratio },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                    )
                 }
             }
         }

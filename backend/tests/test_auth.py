@@ -78,6 +78,9 @@ async def test_forgot_and_reset_password(client):
     assert r.status_code == 202
     assert len(mailer.OUTBOX) == 1 and mailer.OUTBOX[0]["to"] == email
     otp = mailer.OUTBOX[0]["body"].split("Mã OTP của bạn là: ")[1][:6]
+    bad = "000000" if otp != "000000" else "111111"
+    assert (await client.post(f"{API}/auth/verify-reset-code", json={"email": email, "otp": bad})).status_code == 400
+    assert (await client.post(f"{API}/auth/verify-reset-code", json={"email": email, "otp": otp})).status_code == 200
     r = await client.post(f"{API}/auth/reset-password",
                           json={"email": email, "otp": otp, "new_password": "Brand-New-Secret-9"})
     assert r.status_code == 200, r.text

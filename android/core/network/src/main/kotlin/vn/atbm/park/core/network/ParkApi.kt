@@ -45,6 +45,7 @@ import vn.atbm.park.core.network.dto.TopupRequest
 import vn.atbm.park.core.network.dto.TransactionDto
 import vn.atbm.park.core.network.dto.UpdateProfileRequest
 import vn.atbm.park.core.network.dto.UserDto
+import vn.atbm.park.core.network.dto.VerifyOtpRequest
 import vn.atbm.park.core.network.dto.WalletDto
 
 private const val IDEMPOTENCY = "Idempotency-Key"
@@ -55,6 +56,7 @@ interface ParkApi {
     @POST("api/v1/auth/login") suspend fun login(@Body body: LoginRequest): TokenResponse
     @POST("api/v1/auth/logout") suspend fun logout(@Body body: RefreshRequest)
     @POST("api/v1/auth/forgot-password") suspend fun forgotPassword(@Body body: ForgotPasswordRequest): MessageResponse
+    @POST("api/v1/auth/verify-reset-code") suspend fun verifyResetCode(@Body body: VerifyOtpRequest): MessageResponse
     @POST("api/v1/auth/reset-password") suspend fun resetPassword(@Body body: ResetPasswordRequest): MessageResponse
 
     // ---- Hồ sơ

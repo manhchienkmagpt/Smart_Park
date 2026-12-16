@@ -90,6 +90,15 @@ async def test_otp_single_use_and_attempt_limit(client):
 
     await client.post(f"{API}/auth/forgot-password", json={"email": email})
     otp = _otp()
+    wrong = "000000" if otp != "000000" else "111111"
+    # Đoán sai qua bước kiểm tra mã cũng tính vào giới hạn số lần thử
+    for _ in range(settings.OTP_MAX_ATTEMPTS):
+        v = await client.post(f"{API}/auth/verify-reset-code", json={"email": email, "otp": wrong})
+        assert v.status_code == 400
+    assert (await client.post(f"{API}/auth/verify-reset-code", json={"email": email, "otp": otp})).status_code == 400
+
+    await client.post(f"{API}/auth/forgot-password", json={"email": email})
+    otp = _otp()
     ok = await client.post(f"{API}/auth/reset-password",
                            json={"email": email, "otp": otp, "new_password": "Fresh-Secret-55"})
     assert ok.status_code == 200

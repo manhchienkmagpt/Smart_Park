@@ -16,7 +16,7 @@ import javax.inject.Inject
 /** Kiểm tra sơ bộ phía client cho trải nghiệm tốt; server mới là nơi áp chính sách (ASVS 6.2). */
 internal fun passwordHint(password: String): String? = when {
     password.isEmpty() -> null
-    password.length < 8 -> "Tối thiểu 8 ký tự (khuyến nghị 15+)"
+    password.length < 8 -> "Tối thiểu 8 ký tự"
     password.length > 128 -> "Tối đa 128 ký tự"
     else -> null
 }
@@ -65,18 +65,28 @@ internal class RegisterViewModel @Inject constructor(
     }
 }
 
+enum class ResetStep { EMAIL, VERIFY_CODE, NEW_PASSWORD }
+
 data class ResetUiState(
+    val step: ResetStep = ResetStep.EMAIL,
     val email: String = "",
-    val otpSent: Boolean = false,
     val otp: String = "",
     val newPassword: String = "",
+    val confirmPassword: String = "",
     val isSubmitting: Boolean = false,
     val info: String? = null,
     val error: String? = null,
+    val shakeNonce: Int = 0,
 ) {
     val passwordError: String? get() = passwordHint(newPassword)
+    val confirmError: String?
+        get() = if (confirmPassword.isNotEmpty() && confirmPassword != newPassword) "Mật khẩu nhập lại không khớp" else null
     val canRequest: Boolean get() = email.contains('@') && !isSubmitting
-    val canReset: Boolean get() = otp.length == 6 && newPassword.length >= 8 && passwordError == null && !isSubmitting
+    val canVerify: Boolean get() = otp.length == 6 && !isSubmitting
+    val canReset: Boolean
+        get() = step == ResetStep.NEW_PASSWORD && otp.length == 6 &&
+            newPassword.length >= 8 && passwordError == null &&
+            confirmPassword == newPassword && !isSubmitting
 }
 
 @HiltViewModel
@@ -90,14 +100,75 @@ internal class ResetPasswordViewModel @Inject constructor(
 
     fun update(transform: ResetUiState.() -> ResetUiState) = _uiState.update { it.transform().copy(error = null) }
 
+    fun onOtpChange(rawDigits: String) {
+        val digits = rawDigits.filter(Char::isDigit).take(6)
+        val prev = _uiState.value.otp
+        _uiState.update { it.copy(otp = digits, error = null) }
+        // Tự động kiểm tra ngay khi người dùng vừa nhập đủ 6 chữ số
+        if (digits.length == 6 && prev.length < 6 && !_uiState.value.isSubmitting) {
+            verifyOtp()
+        }
+    }
+
+    fun editEmail() {
+        _uiState.update {
+            it.copy(
+                step = ResetStep.EMAIL,
+                otp = "",
+                newPassword = "",
+                confirmPassword = "",
+                error = null,
+                info = null,
+            )
+        }
+    }
+
     fun requestOtp() {
         val s = _uiState.value
         if (!s.canRequest) return
-        _uiState.update { it.copy(isSubmitting = true) }
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
         viewModelScope.launch {
             session.forgotPassword(s.email)
-                .onSuccess { msg -> _uiState.update { it.copy(otpSent = true, info = msg) } }
-                .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
+                .onSuccess { msg ->
+                    _uiState.update {
+                        it.copy(
+                            step = ResetStep.VERIFY_CODE,
+                            otp = "",
+                            newPassword = "",
+                            confirmPassword = "",
+                            info = msg,
+                        )
+                    }
+                }
+                .onFailure { e -> _uiState.update { it.copy(error = e.message, shakeNonce = it.shakeNonce + 1) } }
+            _uiState.update { it.copy(isSubmitting = false) }
+        }
+    }
+
+    fun verifyOtp() {
+        val s = _uiState.value
+        if (!s.canVerify) return
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
+        viewModelScope.launch {
+            session.verifyResetCode(s.email, s.otp)
+                .onSuccess { msg ->
+                    _uiState.update {
+                        it.copy(
+                            step = ResetStep.NEW_PASSWORD,
+                            info = msg,
+                            error = null,
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            otp = "",
+                            error = e.message,
+                            shakeNonce = it.shakeNonce + 1,
+                        )
+                    }
+                }
             _uiState.update { it.copy(isSubmitting = false) }
         }
     }
@@ -105,11 +176,13 @@ internal class ResetPasswordViewModel @Inject constructor(
     fun reset() {
         val s = _uiState.value
         if (!s.canReset) return
-        _uiState.update { it.copy(isSubmitting = true) }
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
         viewModelScope.launch {
             session.resetPassword(s.email, s.otp, s.newPassword)
                 .onSuccess { msg -> _effects.send(AuthEffect.Done(msg)) }
-                .onFailure { e -> _uiState.update { it.copy(error = e.message, otp = "") } }
+                .onFailure { e ->
+                    _uiState.update { it.copy(error = e.message, shakeNonce = it.shakeNonce + 1) }
+                }
             _uiState.update { it.copy(isSubmitting = false) }
         }
     }
