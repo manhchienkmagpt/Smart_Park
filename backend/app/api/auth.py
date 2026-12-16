@@ -13,6 +13,7 @@ from app.schemas import (
     ResetPasswordIn,
     TokenOut,
     UserOut,
+    VerifyOtpIn,
 )
 from app.services import auth_service
 from app.services.mailer import send_email
@@ -50,10 +51,16 @@ async def forgot_password(data: ForgotPasswordIn, db: DB, request: Request, bg: 
     if result:
         email, otp = result
         # Gửi nền để thời gian phản hồi không lộ email có tồn tại hay không (ASVS 6.3.8)
-        bg.add_task(send_email, email, "Mã đặt lại mật khẩu - Công viên ATBM",
+        bg.add_task(send_email, email, "Mã đặt lại mật khẩu - Smart Park",
                     f"Mã OTP của bạn là: {otp}\nMã có hiệu lực 10 phút và chỉ dùng được 1 lần.\n"
                     "Nếu bạn không yêu cầu, hãy bỏ qua email này.")
     return MessageOut(message=_FORGOT_MSG)
+
+
+@router.post("/verify-reset-code", response_model=MessageOut)
+async def verify_reset_code(data: VerifyOtpIn, db: DB, request: Request):
+    await auth_service.verify_reset_otp(db, data.email, data.otp, client_ip(request))
+    return MessageOut(message="Mã xác nhận hợp lệ, hãy tạo mật khẩu mới")
 
 
 @router.post("/reset-password", response_model=MessageOut)

@@ -30,7 +30,11 @@ async def get_schedule(db: AsyncSession, day: date) -> ScheduleOut:
 async def park_open_now(db: AsyncSession) -> bool:
     now = park_now()
     s = await get_schedule(db, now.date())
-    return not s.is_closed and s.open_time <= now.time() <= s.close_time
+    if s.is_closed:
+        return False
+    if not settings.PARK_ENFORCE_OPENING_HOURS:
+        return True
+    return s.open_time <= now.time() <= s.close_time
 
 
 def ticket_out(t: Ticket) -> TicketOut:

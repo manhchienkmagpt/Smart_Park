@@ -17,7 +17,7 @@ import javax.inject.Inject
 
 @Serializable data object RidesDestination
 @Serializable data object MyRidesDestination
-@Serializable internal data class RideDetailDestination(val rideId: Long)
+@Serializable data class RideDetailDestination(val rideId: Long)
 @Serializable internal data class RideQrDestination(val kind: String, val id: Long)
 
 @HiltViewModel
@@ -31,7 +31,12 @@ fun NavGraphBuilder.ridesGraph(navController: NavController) {
             onMyRides = { navController.navigate(MyRidesDestination) },
         )
     }
-    composable<RideDetailDestination> { RideDetailRoute(onBack = navController::popBackStack) }
+    composable<RideDetailDestination> {
+        RideDetailRoute(
+            onBack = navController::popBackStack,
+            onOpenMyRides = { navController.navigate(MyRidesDestination) },
+        )
+    }
     composable<MyRidesDestination> {
         MyRidesRoute(
             onBack = navController::popBackStack,

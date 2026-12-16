@@ -16,7 +16,7 @@ import vn.atbm.park.core.designsystem.component.ParkScaffold
 import javax.inject.Inject
 
 @Serializable data object TicketsDestination
-@Serializable internal data object BuyTicketDestination
+@Serializable data object BuyTicketDestination
 @Serializable internal data class TicketQrDestination(val ticketId: Long)
 
 @HiltViewModel
@@ -42,7 +42,7 @@ fun NavGraphBuilder.ticketsGraph(navController: NavController, onMessage: (Strin
         ParkScaffold("Vé điện tử", onBack = navController::popBackStack) { padding ->
             DynamicQr(
                 title = "Vé #$id",
-                subtitle = "Đưa mã này cho nhân viên tại cổng để check-in / check-out",
+                subtitle = "Đưa mã này cho nhân viên tại cổng để vào hoặc ra công viên",
                 fetch = { vm.repository.qr(id) },
                 modifier = Modifier.padding(padding),
             )

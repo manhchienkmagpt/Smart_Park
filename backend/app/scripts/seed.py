@@ -22,12 +22,48 @@ TICKET_TYPES = [
 ]
 
 RIDES = [
-    ("Tàu lượn Siêu tốc", "Tàu lượn tốc độ 90km/h với 3 vòng xoắn", "Vùng Phiêu lưu", 140, 5, 24, 30_000, "rollercoaster"),
-    ("Đu quay Khổng lồ", "Ngắm toàn cảnh công viên từ độ cao 60m", "Vùng Trung tâm", None, 15, 40, 0, "ferriswheel"),
-    ("Thác nước Mạo hiểm", "Thuyền vượt thác cao 15m", "Vùng Nước", 120, 8, 16, 20_000, "waterfall"),
-    ("Nhà ma Bí ẩn", "Hành trình trong ngôi nhà bị ám", "Vùng Bí ẩn", 120, 10, 12, 15_000, "hauntedhouse"),
-    ("Xe điện Đụng", "Lái xe điện đụng vui nhộn", "Vùng Gia đình", 110, 6, 20, 0, "bumpercar"),
-    ("Vòng quay Ngựa gỗ", "Vòng quay cổ điển cho cả gia đình", "Vùng Gia đình", None, 5, 30, 0, "carousel"),
+    (
+        "Tàu lượn Siêu tốc",
+        "Tàu lượn tốc độ 90km/h với 3 vòng xoắn",
+        "Vùng Phiêu lưu",
+        140, 5, 24, 30_000,
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Loop_and_launch_tube_close-up%2C_The_Incredible_Hulk_Coaster%2C_July_2006_-_ThrillZing.jpg/960px-Loop_and_launch_tube_close-up%2C_The_Incredible_Hulk_Coaster%2C_July_2006_-_ThrillZing.jpg",
+    ),
+    (
+        "Đu quay Khổng lồ",
+        "Ngắm toàn cảnh công viên từ độ cao 60m",
+        "Vùng Trung tâm",
+        None, 15, 40, 0,
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Illuminated_Ferris_wheel_at_dusk_in_Vientiane%2C_Laos.jpg/960px-Illuminated_Ferris_wheel_at_dusk_in_Vientiane%2C_Laos.jpg",
+    ),
+    (
+        "Thác nước Mạo hiểm",
+        "Thuyền vượt thác cao 15m",
+        "Vùng Nước",
+        120, 8, 16, 20_000,
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Walibi_World_-_Crazy_River_2.JPG/960px-Walibi_World_-_Crazy_River_2.JPG",
+    ),
+    (
+        "Nhà ma Bí ẩn",
+        "Hành trình trong ngôi nhà bị ám",
+        "Vùng Bí ẩn",
+        120, 10, 12, 15_000,
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/CMP_2113-1400x934.jpg/960px-CMP_2113-1400x934.jpg",
+    ),
+    (
+        "Xe điện Đụng",
+        "Lái xe điện đụng vui nhộn",
+        "Vùng Gia đình",
+        110, 6, 20, 0,
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/D%C3%BClmen%2C_Dreifaltigkeitskirmes_--_2018_--_2616.jpg/960px-D%C3%BClmen%2C_Dreifaltigkeitskirmes_--_2018_--_2616.jpg",
+    ),
+    (
+        "Vòng quay Ngựa gỗ",
+        "Vòng quay cổ điển cho cả gia đình",
+        "Vùng Gia đình",
+        None, 5, 30, 0,
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Night_time_merry-go-round_%2816973340648%29.jpg/960px-Night_time_merry-go-round_%2816973340648%29.jpg",
+    ),
 ]
 
 
@@ -63,14 +99,16 @@ async def main() -> int:
 
         print("Seeding rides and slots...")
         today = park_today()
-        for name, desc, zone, min_h, dur, cap, price, img in RIDES:
+        for name, desc, zone, min_h, dur, cap, price, img_url in RIDES:
             ride = (await db.execute(select(Ride).where(Ride.name == name))).scalar_one_or_none()
             if ride is None:
                 ride = Ride(name=name, description=desc, zone=zone, min_height_cm=min_h,
                             duration_minutes=dur, capacity_per_run=cap, price=price,
-                            image_url=f"https://picsum.photos/seed/{img}/800/500")
+                            image_url=img_url)
                 db.add(ride)
                 await db.flush()
+            elif not ride.image_url or "picsum.photos" in ride.image_url:
+                ride.image_url = img_url
             for d in range(7):
                 day = today + timedelta(days=d)
                 existing = set((await db.execute(

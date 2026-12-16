@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,8 +32,12 @@ import vn.atbm.park.core.data.SessionState
 import vn.atbm.park.core.designsystem.theme.ParkTheme
 import vn.atbm.park.core.model.User
 
-private class FakeSession(private val loginResult: Result<User>) : SessionRepository {
+private class FakeSession(
+    private val loginResult: Result<User>,
+    private val expectedOtp: String = "482915",
+) : SessionRepository {
     var attempts = mutableListOf<Pair<String, String>>()
+    var resets = mutableListOf<Triple<String, String, String>>()
     override val state = MutableStateFlow<SessionState>(SessionState.SignedOut)
     override suspend fun restore() = Unit
     override suspend fun login(email: String, password: String): Result<User> {
@@ -40,8 +45,14 @@ private class FakeSession(private val loginResult: Result<User>) : SessionReposi
         return loginResult
     }
     override suspend fun register(email: String, password: String, fullName: String, phone: String?) = Result.success(Unit)
-    override suspend fun forgotPassword(email: String) = Result.success("ok")
-    override suspend fun resetPassword(email: String, otp: String, newPassword: String) = Result.success("ok")
+    override suspend fun forgotPassword(email: String) = Result.success("Đã gửi mã")
+    override suspend fun verifyResetCode(email: String, otp: String): Result<String> =
+        if (otp == expectedOtp) Result.success("Mã hợp lệ")
+        else Result.failure(DataError.Api(400, "INVALID_OTP", "Mã xác nhận không đúng hoặc đã hết hạn"))
+    override suspend fun resetPassword(email: String, otp: String, newPassword: String): Result<String> {
+        resets += Triple(email, otp, newPassword)
+        return Result.success("Đã đặt lại mật khẩu")
+    }
     override suspend fun changePassword(current: String, new: String) = Result.success(Unit)
     override suspend fun updateProfile(fullName: String, phone: String?) = loginResult
     override suspend fun logout() = Unit
@@ -107,5 +118,37 @@ class LoginTest {
         compose.onNodeWithText("Tài khoản tạm khoá").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Thiết bị có dấu hiệu đã root").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Chưa có tài khoản? Đăng ký").performScrollTo().performClick()
+    }
+
+    @Test
+    fun `password reset unlocks new password step only after OTP is verified and requires matching confirmation`() {
+        val session = FakeSession(Result.failure(Exception("unused")), expectedOtp = "482915")
+        val vm = ResetPasswordViewModel(session)
+
+        vm.update { copy(email = "visitor@park.local") }
+        vm.requestOtp()
+        assertEquals(ResetStep.VERIFY_CODE, vm.uiState.value.step)
+
+        // Mã sai -> giữ nguyên ở bước kiểm tra mã, xoá mã vừa nhập, không mở form mật khẩu
+        vm.onOtpChange("000000")
+        assertEquals(ResetStep.VERIFY_CODE, vm.uiState.value.step)
+        assertEquals("", vm.uiState.value.otp)
+        assertEquals("Mã xác nhận không đúng hoặc đã hết hạn", vm.uiState.value.error)
+
+        // Mã đúng -> tự mở bước 3 (Đặt mật khẩu mới)
+        vm.onOtpChange("482915")
+        assertEquals(ResetStep.NEW_PASSWORD, vm.uiState.value.step)
+        assertFalse(vm.uiState.value.canReset)
+
+        // Nhập mật khẩu 2 lần chưa khớp -> chưa cho lưu
+        vm.update { copy(newPassword = "New-Strong-Password-99", confirmPassword = "Mismatch-Password-99") }
+        assertFalse(vm.uiState.value.canReset)
+        assertEquals("Mật khẩu nhập lại không khớp", vm.uiState.value.confirmError)
+
+        // Nhập khớp cả 2 lần -> cho phép lưu mật khẩu mới
+        vm.update { copy(confirmPassword = "New-Strong-Password-99") }
+        assertTrue(vm.uiState.value.canReset)
+        vm.reset()
+        assertEquals(listOf(Triple("visitor@park.local", "482915", "New-Strong-Password-99")), session.resets)
     }
 }

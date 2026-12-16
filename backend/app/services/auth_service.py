@@ -205,9 +205,9 @@ async def forgot_password(db: AsyncSession, email: str, ip: str | None) -> tuple
     return user.email, otp
 
 
-async def reset_password(db: AsyncSession, email: str, otp: str, new_password: str,
-                         ip: str | None) -> None:
-    invalid = AppError(400, "INVALID_OTP", "Mã OTP không đúng hoặc đã hết hạn")
+async def _check_otp_record(db: AsyncSession, email: str, otp: str,
+                            ip: str | None) -> tuple[User, PasswordResetOtp]:
+    invalid = AppError(400, "INVALID_OTP", "Mã xác nhận không đúng hoặc đã hết hạn")
     user = await get_user_by_email(db, email, for_update=True)
     if user is None:
         raise invalid
@@ -227,11 +227,23 @@ async def reset_password(db: AsyncSession, email: str, otp: str, new_password: s
     if not secrets.compare_digest(rec.code_hash, _otp_hash(user.id, otp)):
         rec.attempts += 1
         if rec.attempts >= settings.OTP_MAX_ATTEMPTS:
-            rec.used_at = now  # khoá OTP sau quá số lần thử
+            rec.used_at = now  # khoá mã sau quá số lần thử
         audit(db, "PASSWORD_RESET_FAILED", user_id=user.id, ip=ip)
         await db.commit()
         raise invalid
-    rec.used_at = now
+    return user, rec
+
+
+async def verify_reset_otp(db: AsyncSession, email: str, otp: str, ip: str | None) -> None:
+    """Xác minh mã 6 số hợp lệ trước khi mở bước nhập mật khẩu mới (vẫn đếm số lần thử sai)."""
+    await _check_otp_record(db, email, otp, ip)
+    await db.rollback()
+
+
+async def reset_password(db: AsyncSession, email: str, otp: str, new_password: str,
+                         ip: str | None) -> None:
+    user, rec = await _check_otp_record(db, email, otp, ip)
+    rec.used_at = utcnow()
     user.password_hash = await hash_password(new_password)
     user.token_version += 1
     user.failed_login_count = 0

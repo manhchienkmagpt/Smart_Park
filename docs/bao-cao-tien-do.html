@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Báo cáo tiến độ Smart Park, tập trung vào phân tích các kỹ thuật bảo mật di động và kiểm thử.">
+  <title>Báo cáo tiến độ | Smart Park — An toàn bảo mật thông tin trên di động</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #10243b;
+      --navy: #1e3a5f;
+      --blue: #2563eb;
+      --blue-soft: #e8f0ff;
+      --amber: #a16207;
+      --amber-soft: #fff4d9;
+      --red: #b42318;
+      --red-soft: #fff0ed;
+      --green: #157347;
+      --green-soft: #e9f7ef;
+      --paper: #f5f7fa;
+      --surface: #fff;
+      --muted: #526174;
+      --quiet: #5d6978;
+      --line: #d8e0e9;
+      --code: #edf1f5;
+      --shadow: 0 24px 70px rgb(16 36 59 / 12%);
+      --serif: "Iowan Old Style", "Baskerville", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --space-1: 8px;
+      --space-2: 16px;
+      --space-3: 24px;
+      --space-4: 32px;
+      --space-5: 48px;
+      --space-6: 64px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-snap-type: y proximity; background: var(--paper); }
+    body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--sans); line-height: 1.5; }
+    a { color: var(--blue); text-underline-offset: .18em; }
+    a:hover { color: var(--navy); }
+    a:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; border-radius: 3px; }
+    .skip-link {
+      position: fixed; z-index: 10; top: 12px; left: 12px; padding: 10px 14px;
+      color: #fff; background: var(--navy); border-radius: 5px; transform: translateY(-160%);
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    .slide {
+      min-height: 100svh; padding: 22px; display: grid; place-items: center;
+      scroll-snap-align: start; scroll-margin-top: 0;
+    }
+    .frame {
+      position: relative; isolation: isolate; overflow: hidden; width: min(100%, 1600px);
+      min-height: min(900px, calc(100svh - 44px)); aspect-ratio: 16 / 9;
+      padding: clamp(32px, 5vw, 78px) clamp(30px, 6vw, 96px) 82px;
+      display: flex; flex-direction: column; background: var(--surface); border: 1px solid #e7ebf0;
+      box-shadow: var(--shadow);
+    }
+    .frame::before { position: absolute; z-index: -1; content: ""; inset: 0 auto 0 0; width: 7px; background: var(--blue); }
+    .frame::after { position: absolute; z-index: -1; content: ""; width: 340px; height: 340px; right: -205px; top: -210px; border: 1px solid #dbe5f0; transform: rotate(45deg); }
+    .frame > * { position: relative; }
+    .eyebrow { margin: 0 0 14px; color: var(--blue); font-size: .77rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2 { color: var(--navy); font-family: var(--serif); font-weight: 600; letter-spacing: -.035em; }
+    h1 { max-width: 980px; margin-bottom: 22px; font-size: clamp(2.6rem, 6.4vw, 6.1rem); line-height: .99; }
+    h2 { max-width: 1050px; margin-bottom: 26px; font-size: clamp(2rem, 4vw, 4rem); line-height: 1.04; }
+    h3 { margin-bottom: 10px; color: var(--navy); font-size: clamp(1rem, 1.4vw, 1.36rem); line-height: 1.2; }
+    p { margin-bottom: 12px; }
+    .lede { max-width: 900px; color: var(--muted); font-size: clamp(1.05rem, 1.7vw, 1.55rem); line-height: 1.45; }
+    .small { color: var(--muted); font-size: .88rem; }
+    .micro { color: var(--quiet); font-size: .75rem; }
+    .mono { font-family: var(--mono); font-size: .92em; overflow-wrap: anywhere; }
+    .accent-rule { width: 74px; height: 4px; margin: 4px 0 22px; background: var(--amber); }
+    .tag { display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 3px; color: var(--navy); background: #fff; font-size: .75rem; font-weight: 750; letter-spacing: .035em; }
+    .tag.blue { border-color: #bdd0ff; color: #1744a1; background: var(--blue-soft); }
+    .tag.amber { border-color: #f0d28c; color: #744700; background: var(--amber-soft); }
+    .tag.green { border-color: #abdcc0; color: #0d6039; background: var(--green-soft); }
+    .tag.red { border-color: #f1b3aa; color: #8e1e15; background: var(--red-soft); }
+    .grid-2, .grid-3, .grid-4 { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card { min-width: 0; padding: 17px 18px; border: 1px solid var(--line); background: #fff; }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+    .card.blue-edge { border-top: 4px solid var(--blue); }
+    .card.amber-edge { border-top: 4px solid var(--amber); }
+    .card.red-edge { border-top: 4px solid var(--red); }
+    .card.green-edge { border-top: 4px solid var(--green); }
+    .card.tint-blue { background: #f5f8ff; }
+    .card.tint-amber { background: #fffaf0; }
+    .card.tint-red { background: #fff8f6; }
+    .card.tint-green { background: #f5fbf7; }
+    ul.clean { margin: 0; padding: 0; list-style: none; }
+    ul.clean li { position: relative; margin: 0 0 9px; padding-left: 19px; }
+    ul.clean li::before { position: absolute; left: 0; top: .65em; width: 6px; height: 6px; content: ""; background: var(--blue); }
+    .compact li { margin-bottom: 5px !important; }
+    .metric { color: var(--navy); font-family: var(--serif); font-size: clamp(2.5rem, 4.7vw, 4.8rem); line-height: 1; }
+    .metric-label { margin-top: 7px; color: var(--muted); font-size: .93rem; }
+    .label { display: block; margin-bottom: 7px; color: var(--quiet); font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .callout { padding: 13px 16px; border-left: 4px solid var(--amber); background: var(--amber-soft); color: #533b13; }
+    .callout.blue { border-color: var(--blue); background: var(--blue-soft); color: #173765; }
+    .callout.red { border-color: var(--red); background: var(--red-soft); color: #6d1b14; }
+    .callout p:last-child { margin-bottom: 0; }
+    .flow { display: flex; align-items: stretch; gap: 9px; }
+    .flow-node { flex: 1; min-width: 0; padding: 13px 11px; border: 1px solid var(--line); background: #fff; text-align: center; }
+    .flow-node strong { display: block; color: var(--navy); }
+    .flow-node span { color: var(--muted); font-size: .78rem; }
+    .flow-arrow { align-self: center; color: var(--blue); font-weight: 900; }
+    .codebox { padding: 15px 17px; border: 1px solid var(--line); background: var(--code); color: #1e334b; font-family: var(--mono); font-size: .82rem; line-height: 1.55; overflow-wrap: anywhere; }
+    .codebox .comment { color: #526174; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+    .source { margin-top: auto; padding-top: 12px; color: var(--quiet); font-size: .69rem; line-height: 1.35; }
+    .source a { color: #365b88; }
+    .slide-foot {
+      position: absolute !important; left: clamp(30px, 6vw, 96px); right: clamp(30px, 6vw, 96px); bottom: 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--quiet); font-size: .75rem;
+    }
+    .foot-nav { display: flex; gap: 8px; align-items: center; }
+    .foot-nav a { display: inline-flex; min-height: 44px; align-items: center; padding: 5px 10px; border: 1px solid var(--line); color: var(--navy); background: #fff; text-decoration: none; font-weight: 700; }
+    .foot-nav a:hover { border-color: var(--blue); background: var(--blue-soft); }
+    .slide-count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .cover .frame { justify-content: center; }
+    .cover .frame::before { width: 12px; background: var(--amber); }
+    .cover h1 span { color: var(--blue); }
+    .cover-meta { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 32px; color: var(--muted); font-size: .88rem; }
+    .cover-meta strong { color: var(--navy); }
+    .side-note { position: absolute !important; right: clamp(30px, 6vw, 96px); bottom: 92px; width: 250px; padding: 15px; border: 1px solid var(--line); background: #f8fafc; }
+    .side-note::before { display: block; width: 27px; height: 3px; margin-bottom: 10px; content: ""; background: var(--amber); }
+    .threat-map { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 12px; align-items: center; margin: 10px 0 18px; }
+    .threat-map .asset { padding: 15px 10px; border: 1px solid #a9c2e0; background: #f3f7fc; text-align: center; }
+    .threat-map .boundary { padding: 22px 10px; border: 2px dashed #9baec3; color: var(--muted); text-align: center; }
+    .threat-map strong { display: block; color: var(--navy); }
+    .risk-row { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 12px; align-items: start; padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .risk-row:last-child { border-bottom: 0; }
+    .risk-row strong { color: var(--navy); }
+    .risk-row .arrow { color: var(--blue); text-align: center; }
+    .step { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; margin-bottom: 13px; }
+    .step-no { display: grid; width: 34px; height: 34px; place-items: center; color: #fff; background: var(--navy); font-family: var(--mono); font-size: .87rem; }
+    .step p { margin: 0; color: var(--muted); }
+    .step strong { color: var(--ink); }
+    .matrix { width: 100%; border-collapse: collapse; font-size: .83rem; }
+    .matrix th, .matrix td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .matrix th { color: var(--navy); background: #f2f5f9; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+    .matrix tr:last-child td { border-bottom: 0; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .stack-item { display: grid; grid-template-columns: 124px 1fr; gap: 12px; align-items: center; }
+    .stack-item .layer { padding: 10px 8px; color: var(--navy); background: #eff4fa; border-left: 4px solid var(--blue); font-size: .77rem; font-weight: 800; text-align: center; }
+    .stack-item .detail { color: var(--muted); font-size: .84rem; }
+    .state-line { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+    .state { padding: 5px 8px; border: 1px solid var(--line); background: #fff; font-family: var(--mono); font-size: .73rem; }
+    .state.ok { border-color: #acd6bd; background: var(--green-soft); color: #0b6238; }
+    .state.stop { border-color: #efc1b9; background: var(--red-soft); color: #8e1e15; }
+    .big-quote { max-width: 880px; color: var(--navy); font-family: var(--serif); font-size: clamp(1.65rem, 3.4vw, 3.15rem); line-height: 1.18; }
+    .endmark { display: inline-block; width: 50px; height: 5px; background: var(--amber); }
+    .footnote { padding: 8px 10px; color: var(--muted); background: #f4f7fa; font-size: .76rem; }
+    .tech-detail { margin: 9px 0 0; padding: 9px 11px; border-top: 1px solid var(--line); color: var(--muted); background: rgb(242 245 249 / 72%); font-size: .79rem; line-height: 1.42; }
+    .tech-detail strong { color: var(--navy); }
+
+    @media (max-width: 900px) {
+      .slide { min-height: 100svh; padding: 12px; }
+      .frame { min-height: calc(100svh - 24px); aspect-ratio: auto; padding: 36px 27px 82px; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .side-note { position: static !important; width: auto; margin-top: 22px; }
+      .slide-foot { left: 27px; right: 27px; bottom: 17px; }
+      .threat-map { grid-template-columns: 1fr; }
+      .threat-map .boundary { padding: 12px; }
+      .flow { flex-wrap: wrap; }
+      .flow-node { flex-basis: 40%; }
+    }
+    @media (max-width: 620px) {
+      .grid-2, .grid-3, .split { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .risk-row { grid-template-columns: 1fr; gap: 4px; }
+      .risk-row .arrow { text-align: left; }
+      .stack-item { grid-template-columns: 95px 1fr; }
+      .frame { padding: 30px 20px 86px; }
+      .slide-foot { left: 20px; right: 20px; }
+      .source { font-size: .66rem; }
+      .matrix { font-size: .75rem; }
+      .matrix th, .matrix td { padding: 7px 6px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    @media print {
+      @page { size: 13.333in 7.5in; margin: 0; }
+      html, body { width: 13.333in; margin: 0; background: #fff; scroll-snap-type: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .skip-link { display: none; }
+      .slide { width: 13.333in; height: 7.5in; min-height: 0; padding: 0; display: block; page-break-after: always; break-after: page; }
+      .slide:last-child { page-break-after: auto; break-after: auto; }
+      .frame { width: 13.333in; height: 7.5in; min-height: 0; aspect-ratio: auto; padding: .62in .78in .7in; border: 0; box-shadow: none; }
+      .slide-foot { left: .78in; right: .78in; bottom: .22in; }
+      a { color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#slide-1">Bỏ qua điều hướng, đến nội dung</a>
+
+  <main id="slides" aria-label="Bộ slide giới thiệu Smart Park và các cơ chế bảo vệ">
+    <section class="slide cover" id="slide-1" aria-labelledby="title-1">
+      <div class="frame">
+        <p class="eyebrow">An toàn bảo mật thông tin trên di động · Team 8</p>
+        <div class="accent-rule"></div>
+        <h1 id="title-1">Smart Park<br><span>Chức năng &amp; bảo vệ</span></h1>
+        <p class="lede">Giới thiệu hệ thống công viên giải trí thông minh và những cơ chế được dùng để bảo vệ các chức năng quan trọng.</p>
+        <div class="cover-meta">
+          <span><strong>Ứng dụng:</strong> Android</span>
+          <span><strong>Dịch vụ:</strong> FastAPI · PostgreSQL</span>
+          <span><strong>Ngày báo cáo:</strong> 08/12/2026</span>
+        </div>
+        <aside class="side-note" aria-label="Cách đọc nội dung">
+          <span class="label">Mạch trình bày</span>
+          <strong>Chức năng → cách bảo vệ → rủi ro được giảm thiểu</strong>
+          <p class="small" style="margin:8px 0 0">Tập trung vào hệ thống giúp bảo vệ người dùng như thế nào.</p>
+        </aside>
+        <footer class="slide-foot"><span>SMART PARK / GIỚI THIỆU BẢO MẬT</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-2" aria-label="Slide tiếp theo">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-2" aria-labelledby="title-2">
+      <div class="frame">
+        <p class="eyebrow">01 / Tổng quan ứng dụng</p>
+        <h2 id="title-2">Smart Park giúp khách làm gì?</h2>
+        <p class="lede">Khách dùng ứng dụng để quản lý chuyến đi; nhân viên dùng ứng dụng để xác nhận vé và lượt chơi.</p>
+        <div class="grid-3" style="margin-top:14px">
+          <article class="card blue-edge"><span class="label">Tài khoản</span><h3>Đăng ký, đăng nhập</h3><p class="small">Lưu thông tin cá nhân và duy trì phiên sử dụng ứng dụng.</p></article>
+          <article class="card amber-edge"><span class="label">Vé tham quan</span><h3>Mua vé, vào cổng</h3><p class="small">Khách mua vé và xuất trình QR để nhân viên xác nhận.</p></article>
+          <article class="card green-edge"><span class="label">Trò chơi</span><h3>Đặt lượt, xếp hàng</h3><p class="small">Chọn khung giờ hoặc tham gia hàng đợi ảo.</p></article>
+          <article class="card blue-edge"><span class="label">Ví</span><h3>Thanh toán dịch vụ</h3><p class="small">Theo dõi số dư và lịch sử giao dịch trong hệ thống.</p></article>
+          <article class="card amber-edge"><span class="label">Nhân viên</span><h3>Quét và xác nhận</h3><p class="small">Kiểm tra vé tại cổng hoặc lượt chơi tại trò chơi.</p></article>
+          <article class="card green-edge"><span class="label">Quản trị</span><h3>Quản lý hệ thống</h3><p class="small">Quản lý người dùng, trò chơi, lịch hoạt động và dữ liệu vận hành.</p></article>
+        </div>
+        <div class="callout blue" style="margin-top:16px"><p><strong>Vì sao cần bảo mật?</strong> Mỗi chức năng liên quan đến tài khoản, quyền truy cập, tiền hoặc quyền vào công viên. Các slide sau sẽ ghép từng chức năng với cách bảo vệ tương ứng.</p></div>
+        <p class="source">Mô tả đề tài: <a href="../de_tai.md">de_tai.md</a> · Tổng quan project: <a href="../README.md">README.md</a>.</p>
+        <footer class="slide-foot"><span>Ứng dụng cho khách · nhân viên · quản trị viên</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-1">← Trước</a><span class="slide-count">02 / 12</span><a href="#slide-3">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-3" aria-labelledby="title-3">
+      <div class="frame">
+        <p class="eyebrow">02 / Đăng ký và đăng nhập</p>
+        <h2 id="title-3">Tài khoản được bảo vệ như thế nào?</h2>
+        <div class="split">
+          <article class="card blue-edge tint-blue">
+            <span class="label">Chức năng</span><h3>Khách tạo tài khoản và đăng nhập</h3>
+            <p class="small">Hệ thống cần kiểm tra đúng người dùng mà không lưu mật khẩu ở dạng có thể đọc lại.</p>
+            <span class="label" style="margin-top:20px">Cách bảo vệ</span>
+            <ul class="clean compact">
+              <li><strong>Argon2id — băm mật khẩu</strong><p class="tech-detail">Server lưu dấu vân tay một chiều, không lưu mật khẩu gốc. Khi đăng nhập, server kiểm tra mật khẩu với dấu vân tay đó.</p></li>
+              <li><strong>JWT — thẻ phiên đăng nhập</strong><p class="tech-detail">Server ký thẻ và đặt thời hạn; app gửi thẻ khi gọi API để server biết người dùng đã đăng nhập.</p></li>
+              <li><strong>Giới hạn đăng nhập sai</strong><p class="tech-detail">Server khóa tạm thời và giới hạn số yêu cầu để làm chậm việc thử hàng loạt mật khẩu.</p></li>
+            </ul>
+          </article>
+          <div class="stack">
+            <article class="card red-edge tint-red"><span class="label">Rủi ro được giảm thiểu</span><h3>Lộ mật khẩu và đoán mật khẩu tự động</h3><p class="small">Nếu dữ liệu tài khoản bị lộ, kẻ xấu không nhìn thấy mật khẩu gốc. Việc thử liên tục nhiều mật khẩu cũng bị hạn chế.</p></article>
+            <article class="card amber-edge tint-amber"><span class="label">Nói đơn giản</span><p class="small">Băm giống như tạo “dấu vân tay một chiều” của mật khẩu. Khi đăng nhập, hệ thống so sánh kết quả thay vì giải mã mật khẩu đã lưu.</p></article>
+            <article class="card"><span class="label">Thuật ngữ có thể nhắc</span><p class="small"><strong>Argon2id</strong> là thuật toán băm mật khẩu; <strong>JWT</strong> là thẻ phiên có chữ ký để server nhận diện người dùng.</p></article>
+          </div>
+        </div>
+        <p class="source">Được mô tả trong <a href="security.md">docs/security.md</a>; mã nguồn liên quan: <span class="mono">backend/app/core/security.py</span> và <span class="mono">backend/app/core/tokens.py</span>.</p>
+        <footer class="slide-foot"><span>Chức năng: tài khoản · Cơ chế: băm mật khẩu + phiên đăng nhập</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-2">← Trước</a><span class="slide-count">03 / 12</span><a href="#slide-4">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-4" aria-labelledby="title-4">
+      <div class="frame">
+        <p class="eyebrow">03 / Quên mật khẩu và phiên đăng nhập</p>
+        <h2 id="title-4">Khôi phục tài khoản và kết thúc phiên an toàn</h2>
+        <div class="grid-2">
+          <article class="card amber-edge">
+            <span class="label">Chức năng: quên mật khẩu</span><h3>Xác nhận người yêu cầu trước khi đổi mật khẩu</h3>
+            <div class="step"><span class="step-no">1</span><p>Gửi mã xác nhận OTP đến email tài khoản.</p></div>
+            <div class="step"><span class="step-no">2</span><p>Mã chỉ dùng một lần, có thời hạn và giới hạn số lần nhập sai.</p></div>
+            <div class="step"><span class="step-no">3</span><p>Đổi mật khẩu xong, các phiên đăng nhập cũ bị thu hồi.</p></div>
+            <p class="tech-detail"><strong>Cách hoạt động:</strong> OTP gồm 6 số, hết hạn sau 10 phút và bị vô hiệu sau 5 lần nhập sai. Hệ thống chỉ lưu giá trị kiểm tra đã băm bằng khóa bí mật, không lưu mã rõ.</p>
+            <div class="callout"><p><strong>Giảm rủi ro:</strong> người khác khó đặt lại mật khẩu chỉ bằng cách biết địa chỉ email.</p></div>
+          </article>
+          <article class="card blue-edge">
+            <span class="label">Chức năng: giữ trạng thái đăng nhập</span><h3>Phiên có thời hạn và có thể thu hồi</h3>
+            <ul class="clean"><li>Access token có thời hạn ngắn để gọi API.</li><li>Refresh token giúp gia hạn phiên mà không cần nhập mật khẩu lại mỗi lần.</li><li>Đăng xuất hoặc đổi mật khẩu làm phiên cũ mất hiệu lực.</li></ul>
+            <p class="tech-detail"><strong>Cách hoạt động:</strong> access token có hạn 15 phút; refresh token được thay mới mỗi lần dùng. Nếu token cũ bị dùng lại, server thu hồi cả nhóm phiên liên quan.</p>
+            <div class="callout blue"><p><strong>Giảm rủi ro:</strong> nếu người dùng mất thiết bị hoặc nghi ngờ phiên bị lộ, phiên cũ không được dùng mãi mãi.</p></div>
+          </article>
+        </div>
+        <div class="callout red" style="margin-top:15px"><p><strong>Điểm cần nhớ:</strong> token giống thẻ đăng nhập tạm thời. Vì vậy ứng dụng phải giữ token cẩn thận và server phải kiểm tra token mỗi khi nhận yêu cầu.</p></div>
+        <p class="source">OTP, refresh và thu hồi phiên được mô tả trong <a href="security.md">docs/security.md</a>; <span class="mono">backend/app/services/auth_service.py</span>.</p>
+        <footer class="slide-foot"><span>Chức năng: khôi phục / đăng xuất · Cơ chế: OTP + quản lý phiên</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-3">← Trước</a><span class="slide-count">04 / 12</span><a href="#slide-5">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-5" aria-labelledby="title-5">
+      <div class="frame">
+        <p class="eyebrow">04 / Bảo vệ ứng dụng trên điện thoại</p>
+        <h2 id="title-5">Thông tin đăng nhập trên máy không được lưu dạng dễ đọc</h2>
+        <div class="split">
+          <div class="flow" style="flex-direction:column" aria-label="Cách ứng dụng bảo vệ phiên trên điện thoại">
+            <div class="flow-node"><strong>Ứng dụng nhận token</strong><span>Dùng để duy trì phiên đăng nhập</span></div>
+            <div class="flow-arrow" aria-hidden="true">↓ được mã hóa</div>
+            <div class="flow-node"><strong>Android Keystore</strong><span>Giữ khóa mã hóa riêng của ứng dụng</span></div>
+            <div class="flow-arrow" aria-hidden="true">↓ lưu bản đã mã hóa</div>
+            <div class="flow-node"><strong>Bộ nhớ ứng dụng</strong><span>Không lưu token thô; tắt backup dữ liệu ứng dụng</span></div>
+          </div>
+          <div class="stack">
+            <article class="card blue-edge tint-blue"><span class="label">Cơ chế sử dụng</span><h3>AES-GCM và Android Keystore</h3><p class="small">Token được mã hóa trước khi lưu. Khóa nằm trong vùng bảo vệ của Android thay vì ghi chung với dữ liệu.</p><p class="tech-detail"><strong>Cách hoạt động:</strong> ứng dụng dùng khóa trong Keystore để mã hóa/giải mã token; nếu dữ liệu lưu bị sửa, kiểm tra toàn vẹn của AES-GCM sẽ khiến giải mã thất bại.</p></article>
+            <article class="card red-edge tint-red"><span class="label">Rủi ro được giảm thiểu</span><p class="small">Nếu ai đó chỉ sao chép được file dữ liệu ứng dụng, họ không dễ đọc token để giả làm người dùng.</p></article>
+            <article class="card amber-edge tint-amber"><span class="label">Giới hạn dễ hiểu</span><p class="small">Cách này bảo vệ dữ liệu lưu trữ; nó không thể đảm bảo an toàn nếu điện thoại đang bị kiểm soát bởi mã độc.</p></article>
+          </div>
+        </div>
+        <p class="source">Thiết kế lưu token: <span class="mono">android/core/security/TokenStore.kt</span> và <span class="mono">SecretCipher.kt</span>; xem thêm <a href="security.md">docs/security.md</a>.</p>
+        <footer class="slide-foot"><span>Chức năng: duy trì đăng nhập · Cơ chế: mã hóa token trên thiết bị</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-4">← Trước</a><span class="slide-count">05 / 12</span><a href="#slide-6">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-6" aria-labelledby="title-6">
+      <div class="frame">
+        <p class="eyebrow">05 / Kết nối ứng dụng với máy chủ</p>
+        <h2 id="title-6">Dữ liệu được bảo vệ khi đi qua Internet</h2>
+        <div class="flow" aria-label="Luồng dữ liệu được bảo vệ giữa app và server">
+          <div class="flow-node"><strong>App Android</strong><span>Gửi yêu cầu hoặc thông tin đăng nhập</span></div><div class="flow-arrow" aria-hidden="true">→ HTTPS</div>
+          <div class="flow-node"><strong>Kết nối đã mã hóa</strong><span>Người ngoài mạng khó đọc hoặc sửa dữ liệu</span></div><div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><strong>Máy chủ Smart Park</strong><span>Xử lý và trả kết quả</span></div>
+        </div>
+        <div class="grid-3" style="margin-top:23px">
+          <article class="card blue-edge"><span class="label">Dùng gì?</span><h3>HTTPS / TLS</h3><p class="small">Mã hóa dữ liệu giữa app và máy chủ; ứng dụng chỉ chấp nhận chứng chỉ theo cấu hình tin cậy của project.</p><p class="tech-detail"><strong>Cách hoạt động:</strong> app kiểm tra chứng chỉ máy chủ trước khi gửi dữ liệu; Nginx chỉ bật TLS 1.2/1.3 và chuyển HTTP sang HTTPS.</p></article>
+          <article class="card red-edge tint-red"><span class="label">Ngăn rủi ro nào?</span><h3>Nghe lén và giả máy chủ</h3><p class="small">Hạn chế việc người cùng mạng Wi‑Fi đọc mật khẩu, token hoặc thay đổi dữ liệu gửi/nhận.</p></article>
+          <article class="card amber-edge tint-amber"><span class="label">Ví dụ dễ hình dung</span><p class="small">Ở Wi‑Fi công cộng, kẻ xấu không nên có thể dựng một trang giả rồi nhận thông tin đăng nhập của khách.</p></article>
+        </div>
+        <div class="callout" style="margin-top:16px"><p><strong>Giới hạn:</strong> bảo vệ đường truyền không bảo vệ được điện thoại đã nhiễm mã độc hoặc tài khoản bị lộ từ nơi khác. CA trong project hiện phục vụ môi trường demo.</p></div>
+        <p class="source">Cấu hình: <span class="mono">infra/nginx/default.conf</span>, <span class="mono">android/core/network/ParkTrust.kt</span>; kết quả kiểm tra ghi tại <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>Chức năng: trao đổi dữ liệu · Cơ chế: HTTPS/TLS</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-5">← Trước</a><span class="slide-count">06 / 12</span><a href="#slide-7">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-7" aria-labelledby="title-7">
+      <div class="frame">
+        <p class="eyebrow">06 / Mua vé và vào cổng</p>
+        <h2 id="title-7">Vé điện tử dùng QR thay cho vé giấy</h2>
+        <div class="split">
+          <div>
+            <div class="step"><span class="step-no">1</span><p>Khách mua vé trong ứng dụng.</p></div>
+            <div class="step"><span class="step-no">2</span><p>Ứng dụng hiển thị QR có thể tự làm mới.</p></div>
+            <div class="step"><span class="step-no">3</span><p>Nhân viên quét QR để xác nhận vé còn hợp lệ.</p></div>
+            <div class="step"><span class="step-no">4</span><p>Hệ thống ghi nhận vé đã check-in; lần quét lại bị từ chối.</p></div>
+            <div class="state-line" aria-label="Kết quả quét QR"><span class="state ok">Lần đầu: hợp lệ</span><span aria-hidden="true">→</span><span class="state stop">Quét lại: đã sử dụng</span></div>
+          </div>
+          <div class="stack">
+            <article class="card blue-edge"><span class="label">Dùng gì để bảo vệ?</span><h3>QR có chữ ký và thời hạn</h3><p class="small">Máy chủ ký QR; nhân viên gửi mã về server để xác minh. Mã hết hạn nhanh và chỉ sử dụng được một lần.</p><p class="tech-detail"><strong>Cách hoạt động:</strong> chữ ký Ed25519 cho biết QR do hệ thống phát hành và chưa bị sửa. Server đánh dấu mã đã quét để chặn lần dùng tiếp theo. Chữ ký xác thực mã, không mã hóa nội dung bên trong.</p></article>
+            <article class="card red-edge tint-red"><span class="label">Ngăn rủi ro nào?</span><p class="small">Làm giả QR, sửa mã vé, hoặc chụp màn hình vé rồi gửi cho người khác dùng lại.</p></article>
+            <article class="card amber-edge tint-amber"><span class="label">Bảo vệ bổ sung</span><p class="small">Màn QR chặn screenshot thông thường. QR động và kiểm tra trạng thái tại server vẫn là lớp bảo vệ chính.</p></article>
+          </div>
+        </div>
+        <div class="callout blue" style="margin-top:15px"><p><strong>Ví dụ:</strong> khi cùng một QR được quét lần thứ hai, hệ thống trả về trạng thái “đã sử dụng” thay vì cho người khác vào bằng cùng vé.</p></div>
+        <p class="source">Luồng QR: <span class="mono">backend/app/core/qr.py</span>, <span class="mono">backend/app/services/scan_service.py</span>; kết quả test replay: <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>Chức năng: xác nhận vé · Cơ chế: QR ký số, ngắn hạn, dùng một lần</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-6">← Trước</a><span class="slide-count">07 / 12</span><a href="#slide-8">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-8" aria-labelledby="title-8">
+      <div class="frame">
+        <p class="eyebrow">07 / Chức năng theo vai trò</p>
+        <h2 id="title-8">Khách, nhân viên và quản trị viên có quyền khác nhau</h2>
+        <div class="grid-3">
+          <article class="card blue-edge"><span class="label">Khách tham quan</span><h3>VISITOR</h3><ul class="clean compact small"><li>Xem vé của mình</li><li>Mua vé, dùng ví</li><li>Đặt lượt chơi</li></ul></article>
+          <article class="card amber-edge"><span class="label">Nhân viên</span><h3>STAFF</h3><ul class="clean compact small"><li>Quét vé và lượt chơi</li><li>Quản lý hàng đợi</li><li>Không sử dụng ví của khách</li></ul></article>
+          <article class="card green-edge"><span class="label">Quản trị viên</span><h3>ADMIN</h3><ul class="clean compact small"><li>Quản lý người dùng</li><li>Quản lý trò chơi và dữ liệu</li><li>Xem thông tin quản trị</li></ul></article>
+        </div>
+        <div class="grid-2" style="margin-top:18px">
+          <article class="card red-edge tint-red"><span class="label">Rủi ro</span><h3>Người dùng tự gọi chức năng không thuộc quyền</h3><p class="small">Ví dụ: khách cố gọi API quản trị, hoặc sửa mã vé để xem vé của người khác.</p></article>
+          <article class="card blue-edge tint-blue"><span class="label">Cách bảo vệ</span><h3>RBAC: phân quyền theo vai trò</h3><p class="small">Mỗi yêu cầu được kiểm tra ở backend; giao diện ẩn nút không được xem là biện pháp bảo vệ chính.</p><p class="tech-detail"><strong>Cách hoạt động:</strong> server ánh xạ VISITOR/STAFF/ADMIN thành các quyền cụ thể, rồi kiểm tra quyền và chủ sở hữu dữ liệu trước khi trả kết quả.</p></article>
+        </div>
+        <div class="callout" style="margin-top:14px"><p><strong>Kết quả mong muốn:</strong> khách không thể quản trị hệ thống hoặc truy cập dữ liệu của người khác; nhân viên chỉ dùng được chức năng phục vụ công việc.</p></div>
+        <p class="source">Vai trò và quyền: <span class="mono">backend/app/core/rbac.py</span>; kiểm tra API tại <span class="mono">backend/app/api/deps.py</span>; <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>Chức năng: dùng theo vai trò · Cơ chế: RBAC + kiểm tra chủ sở hữu</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-7">← Trước</a><span class="slide-count">08 / 12</span><a href="#slide-9">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-9" aria-labelledby="title-9">
+      <div class="frame">
+        <p class="eyebrow">08 / Ví và thanh toán</p>
+        <h2 id="title-9">Giao dịch cần đúng tiền, đúng một lần</h2>
+        <div class="flow" aria-label="Luồng mua vé và thanh toán">
+          <div class="flow-node"><strong>Khách xác nhận mua</strong><span>Gửi yêu cầu thanh toán</span></div><div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><strong>Server kiểm tra</strong><span>Giá và số dư được xác nhận phía máy chủ</span></div><div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><strong>Ghi nhận giao dịch</strong><span>Trừ ví và cấp vé trong một thao tác nhất quán</span></div>
+        </div>
+        <div class="grid-3" style="margin-top:22px">
+          <article class="card blue-edge"><span class="label">Dùng gì?</span><h3>Mã chống lặp và giao dịch cơ sở dữ liệu</h3><p class="small">Nếu app gửi lại vì mạng chậm, mã chống lặp giúp server nhận ra đó là cùng một yêu cầu.</p><p class="tech-detail"><strong>Cách hoạt động:</strong> server khóa bản ghi ví, kiểm tra số dư rồi cập nhật số dư và lịch sử giao dịch cùng nhau. Cùng một mã yêu cầu không được tính tiền lần hai.</p></article>
+          <article class="card red-edge tint-red"><span class="label">Ngăn rủi ro nào?</span><h3>Trừ tiền hai lần hoặc số dư sai</h3><p class="small">Các ràng buộc ở phía server và cơ sở dữ liệu giúp không phụ thuộc vào việc app có gửi request đúng một lần hay không.</p></article>
+          <article class="card amber-edge tint-amber"><span class="label">Bảo vệ thêm</span><h3>Giá do server quyết định</h3><p class="small">App không được tự gửi giá rẻ hơn để mua vé; hệ thống lấy giá từ dữ liệu server và giữ lịch sử giao dịch.</p></article>
+        </div>
+        <div class="callout blue" style="margin-top:16px"><p><strong>Ví dụ:</strong> khách bấm mua vé, mạng bị chậm rồi bấm lại. Hệ thống nhận ra đây là cùng giao dịch và không tạo khoản trừ tiền thứ hai.</p></div>
+        <p class="source">Xử lý giao dịch: <span class="mono">backend/app/services/wallet_service.py</span> và <span class="mono">ticket_service.py</span>; kiểm thử lặp và đồng thời tại <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>Chức năng: mua vé / thanh toán · Cơ chế: idempotency + giao dịch cơ sở dữ liệu</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-8">← Trước</a><span class="slide-count">09 / 12</span><a href="#slide-10">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-10" aria-labelledby="title-10">
+      <div class="frame">
+        <p class="eyebrow">09 / Trò chơi và đặt lượt</p>
+        <h2 id="title-10">Đặt chỗ và xếp hàng phải công bằng</h2>
+        <div class="split">
+          <article class="card amber-edge">
+            <span class="label">Chức năng</span><h3>Khách chọn khung giờ hoặc vào hàng đợi</h3>
+            <p class="small">Mỗi khung giờ có giới hạn số người để bảo đảm vận hành an toàn và đúng kế hoạch.</p>
+            <div class="state-line" style="margin:16px 0"><span class="state">Sức chứa: 5 chỗ</span><span aria-hidden="true">·</span><span class="state ok">Tối đa 5 lượt đặt</span></div>
+            <p class="small">Khi nhân viên gọi lượt tiếp theo, hệ thống cần chọn đúng một khách.</p>
+          </article>
+          <div class="stack">
+            <article class="card blue-edge tint-blue"><span class="label">Dùng gì để bảo vệ?</span><h3>Kiểm tra sức chứa tại server</h3><p class="small">Việc nhận chỗ được xử lý đồng bộ với dữ liệu; mỗi khách không thể đặt trùng cùng khung giờ.</p><p class="tech-detail"><strong>Cách hoạt động:</strong> server chỉ xác nhận chỗ nếu vẫn còn sức chứa; dữ liệu được khóa/cập nhật nguyên tử để hai yêu cầu cùng lúc không cùng lấy chỗ cuối. Khi gọi lượt, khóa hàng đợi giúp nhân viên không nhận trùng khách.</p></article>
+            <article class="card red-edge tint-red"><span class="label">Ngăn rủi ro nào?</span><p class="small">Nhiều người đặt đúng lúc làm vượt số chỗ, hoặc nhiều nhân viên cùng gọi một lượt cho hai khách.</p></article>
+            <article class="card green-edge tint-green"><span class="label">Kết quả test ghi nhận</span><p class="small">12 khách tranh 5 chỗ: chỉ 5 lượt đặt thành công. Hai nhân viên gọi lượt đồng thời không gọi trùng người.</p></article>
+          </div>
+        </div>
+        <p class="source">Nghiệp vụ đặt chỗ/hàng đợi: <span class="mono">backend/app/services/ride_service.py</span>; kịch bản đồng thời: <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>Chức năng: đặt lượt · Cơ chế: kiểm tra sức chứa và xử lý đồng thời ở server</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-9">← Trước</a><span class="slide-count">10 / 12</span><a href="#slide-11">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-11" aria-labelledby="title-11">
+      <div class="frame">
+        <p class="eyebrow">10 / Kiểm thử và demo</p>
+        <h2 id="title-11">Các chức năng bảo vệ đã được kiểm thử theo tình huống cụ thể</h2>
+        <div class="grid-4" style="margin-bottom:18px">
+          <div class="card"><div class="metric">58</div><div class="metric-label">test backend<br>được ghi trong tài liệu</div></div>
+          <div class="card"><div class="metric">18</div><div class="metric-label">test Android<br>được ghi trong tài liệu</div></div>
+          <div class="card"><div class="metric">TLS</div><div class="metric-label">kiểm tra HTTPS<br>và chứng chỉ</div></div>
+          <div class="card"><div class="metric">App</div><div class="metric-label">thử luồng thật<br>trên Android emulator</div></div>
+        </div>
+        <div class="grid-2">
+          <article class="card blue-edge"><span class="label">Demo trước lớp</span><ol style="margin:0;padding-left:20px" class="small"><li>Đăng nhập bằng tài khoản khách.</li><li>Mở vé và hiển thị QR.</li><li>Nhân viên quét: vé hợp lệ.</li><li>Quét lại: hệ thống báo QR đã dùng.</li><li>Thử chức năng admin bằng khách: bị từ chối.</li></ol></article>
+          <article class="card amber-edge tint-amber"><span class="label">Thông điệp cần nói</span><p class="big-quote">“Mỗi chức năng quan trọng đều có lớp kiểm tra phù hợp với rủi ro của nó.”</p><p class="small">Ví dụ: mật khẩu được băm, đường truyền được mã hóa, QR có hạn dùng và quyền được kiểm tra ở server.</p></article>
+        </div>
+        <div class="callout" style="margin-top:14px"><p><strong>Ghi chú:</strong> số liệu test là kết quả được lưu trong <span class="mono">docs/security-testing.md</span>, ngày chạy được ghi là 02/12/2026; slide này không nói rằng đã chạy lại test khi làm báo cáo.</p></div>
+        <p class="source">Tài liệu kiểm thử: <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>Kiểm thử theo chức năng giúp minh họa hệ thống từ chối hành vi sai</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-10">← Trước</a><span class="slide-count">11 / 12</span><a href="#slide-12">Tiếp →</a></nav></footer>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-12" aria-labelledby="title-12">
+      <div class="frame">
+        <p class="eyebrow">11 / Kết luận tiến độ</p>
+        <h2 id="title-12">Từ chức năng người dùng đến cơ chế bảo vệ</h2>
+        <div class="risk-row"><strong>Đăng ký / đăng nhập</strong><span class="arrow">→</span><span class="small">Băm mật khẩu, giới hạn thử sai, quản lý phiên.</span></div>
+        <div class="risk-row"><strong>Quên mật khẩu / lưu phiên</strong><span class="arrow">→</span><span class="small">OTP dùng một lần, mã hóa token trên điện thoại, thu hồi phiên cũ.</span></div>
+        <div class="risk-row"><strong>Gọi API và trao đổi dữ liệu</strong><span class="arrow">→</span><span class="small">HTTPS/TLS và kiểm tra quyền ở phía máy chủ.</span></div>
+        <div class="risk-row"><strong>Mua vé / vào cổng</strong><span class="arrow">→</span><span class="small">Giao dịch chống lặp; QR xác thực, có hạn và không dùng lại.</span></div>
+        <div class="risk-row"><strong>Ví / trò chơi / quản trị</strong><span class="arrow">→</span><span class="small">Kiểm soát số dư, sức chứa và quyền theo vai trò.</span></div>
+        <div class="grid-2" style="margin-top:18px">
+          <article class="card green-edge tint-green"><span class="label">Tiến độ hiện tại</span><p class="small">Repo đã có app Android, backend, các chức năng chính, cơ chế bảo mật và tài liệu kiểm thử.</p></article>
+          <article class="card blue-edge tint-blue"><span class="label">Bước tiếp theo</span><p class="small">Chuẩn bị dữ liệu demo, chạy lại bộ kiểm thử trước buổi báo cáo và hoàn thiện phần trình bày.</p></article>
+        </div>
+        <p class="source">Căn cứ: <a href="../README.md">README.md</a>, <a href="security.md">docs/security.md</a> và <a href="security-testing.md">docs/security-testing.md</a>.</p>
+        <footer class="slide-foot"><span>SMART PARK / CẢM ƠN</span><nav class="foot-nav" aria-label="Điều hướng slide"><a href="#slide-11">← Trước</a><span class="slide-count">12 / 12</span><a href="#slide-1">Đầu trang ↑</a></nav></footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
