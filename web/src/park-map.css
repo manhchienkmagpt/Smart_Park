@@ -1,0 +1,306 @@
+.parkAtlas {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ink, #17333a);
+}
+.parkAtlas h2,
+.parkAtlas h3 {
+  margin: 0;
+  font-weight: 750;
+}
+.parkAtlas h3 {
+  font-size: 18px;
+}
+.atlasHead,
+.atlasTools,
+.atlasActions,
+.atlasHint,
+.atlasMatches,
+.atlasEdit > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.atlasHead small,
+.atlasDetail small {
+  color: var(--accent, #00766c);
+  font-weight: 750;
+  letter-spacing: 0.05em;
+}
+.atlasHead > div {
+  flex: 1;
+}
+.atlasTools label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  position: relative;
+}
+.atlasTools label svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted, #627979);
+}
+.parkAtlas .atlasTools label input {
+  width: 100%;
+  padding-left: 34px;
+}
+.atlasMatches {
+  overflow: auto;
+  padding-bottom: 6px;
+}
+.atlasCanvas {
+  position: relative;
+  overflow: hidden;
+  border-radius: 21px;
+  border: 1px solid #bbd4ac;
+  background: #deedce;
+}
+.atlasSvg {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  width: 100%;
+  height: clamp(430px, 65vh, 780px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.atlasSvg g[role="button"],
+.atlasSvg > circle {
+  cursor: pointer;
+}
+.atlasSvg g[role="button"]:focus-visible {
+  outline: 2px solid #075985;
+}
+.atlasZoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  gap: 5px;
+}
+.parkAtlas .atlasZoom button {
+  background: #fffffff2;
+  color: #145747;
+  padding: 8px;
+  border: 1px solid #cadacf;
+  box-shadow: 0 3px 9px #24533515;
+}
+.atlasZoom svg {
+  width: 18px;
+  height: 18px;
+}
+.atlasDetail,
+.atlasEdit,
+.atlasOrigin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--border);
+  background: var(--paper, #fff);
+  border-radius: 18px;
+  padding: 14px;
+  flex-wrap: wrap;
+}
+.atlasDetail img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 13px;
+}
+.atlasDetail > div:not(.atlasActions) {
+  flex: 1;
+  min-width: 160px;
+}
+.atlasEdit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.atlasEdit > div,
+.atlasEdit h3,
+.atlasEdit small {
+  grid-column: 1/-1;
+}
+.atlasHint {
+  color: var(--muted, #536f65);
+  font-size: 14px;
+}
+.atlasOrigin {
+  margin: 0;
+  font-size: 14px;
+}
+.parkAtlas .atlasOrigin select {
+  flex: 1;
+}
+.atlasOrigin span {
+  font-weight: 450;
+}
+.parkAtlas > button {
+  justify-self: start;
+}
+.phone .atlasTools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.phone .atlasTools label {
+  grid-column: 1/-1;
+}
+.phone .atlasHead:not(:has(button)) {
+  display: none;
+}
+.phone .atlasActions {
+  width: 100%;
+}
+.phone .atlasActions button {
+  flex: 1;
+  font-size: 13px;
+  padding: 10px 6px;
+}
+.phone .atlasSvg {
+  height: clamp(315px, 43dvh, 415px);
+}
+.phone .atlasDetail img {
+  height: 62px;
+  width: 62px;
+}
+.phone .atlasOrigin {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+.phone .atlasOrigin span {
+  grid-column: 1/-1;
+}
+.phone .parkAtlas {
+  gap: 10px;
+}
+.phone .atlasMatches button {
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .atlasTools,
+  .atlasHead,
+  .atlasEdit > div {
+    flex-wrap: wrap;
+  }
+  .atlasTools label {
+    flex-basis: 100%;
+  }
+  .atlasTools select {
+    min-width: 0;
+    flex: 1;
+  }
+  .atlasSvg {
+    height: 390px;
+  }
+}
+
+.phone:has(.parkAtlas) {
+  padding-bottom: 24px;
+}
+.phone .atlasCanvas {
+  overflow: visible;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+.phone .atlasSvg {
+  height: clamp(290px, 39dvh, 390px);
+  background: #deedce;
+  border: 1px solid #c8deb8;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.phone .atlasZoom {
+  position: static;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0 0;
+}
+.phone .atlasZoom span {
+  flex: 1;
+  font-size: 12px;
+  color: var(--muted, #40635a);
+}
+.phone .atlasZoom button {
+  min-height: 36px;
+  padding: 6px 10px;
+  background: var(--paper, #fff);
+  color: var(--accent, #145747);
+  border: 1px solid var(--border);
+}
+.phone .atlasTools select,
+.phone .atlasOrigin select {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #658299 50%),
+    linear-gradient(135deg, #658299 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) center,
+    calc(100% - 12px) center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 25px;
+}
+.phone .atlasHead {
+  height: 44px;
+}
+.phone .atlasDetail,
+.phone .atlasOrigin {
+  padding: 10px 12px;
+}
+.phone .atlasHead h2 {
+  font-size: 20px;
+  text-align: center;
+  margin-right: 40px;
+}
+.phone .atlasDetail small,
+.phone .atlasHead small {
+  background: transparent;
+  padding: 0;
+}
+.phone .atlasDetail p {
+  font-size: 13px;
+}
+.phone .atlasDetail h3 {
+  font-size: 16px;
+}
+.phone .atlasDetail button[aria-pressed="true"] {
+  background: #d5f4e8;
+  color: #09614d;
+}
+
+.phone .parkAtlas button {
+  margin: 0;
+}
+.phone .atlasHead button {
+  min-height: 40px;
+  background: transparent;
+  border: none;
+}
+.phone .atlasTools select,
+.phone .atlasTools input,
+.phone .atlasOrigin select {
+  min-height: 44px;
+  padding-block: 9px;
+}
+.phone .atlasActions button {
+  min-height: 44px;
+}
+.phone .atlasZoom button {
+  min-height: 34px;
+}
+.phone .atlasMatches {
+  padding: 2px 0 4px;
+}
+.phone .atlasSvg {
+  height: clamp(284px, 38dvh, 390px);
+}
+.phone .zones > button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}

@@ -13,6 +13,7 @@ import javax.inject.Inject
 @HiltViewModel
 class AppViewModel @Inject constructor(
     private val session: SessionRepository,
+    val client: vn.atbm.park.core.network.ParkEventClient,
     integrity: DeviceIntegrity,
 ) : ViewModel() {
     val sessionState: StateFlow<SessionState> = session.state

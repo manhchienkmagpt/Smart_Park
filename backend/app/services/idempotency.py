@@ -38,8 +38,11 @@ async def run_idempotent(
     status_code: int = 200,
 ) -> JSONResponse:
     if key is None or not _KEY_RE.match(key):
-        raise AppError(400, "IDEMPOTENCY_KEY_REQUIRED",
-                       "Thiếu hoặc sai header Idempotency-Key (8-64 ký tự A-Z a-z 0-9 _ -)")
+        raise AppError(
+            400,
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "Thiếu hoặc sai header Idempotency-Key (8-64 ký tự A-Z a-z 0-9 _ -)",
+        )
     req_hash = _request_hash(request, body)
 
     stmt = (
@@ -60,17 +63,23 @@ async def run_idempotent(
         ).scalar_one()
         # Đọc giá trị trước rollback (rollback expire object ORM)
         stored_hash, stored_body, stored_status = (
-            existing.request_hash, existing.response_body, existing.response_status
+            existing.request_hash,
+            existing.response_body,
+            existing.response_status,
         )
         await db.rollback()
         if stored_hash != req_hash:
-            raise AppError(422, "IDEMPOTENCY_KEY_REUSED",
-                           "Idempotency-Key đã được dùng cho một yêu cầu khác")
-        return JSONResponse(stored_body, stored_status or 200,
-                            headers={"Idempotent-Replayed": "true"})
+            raise AppError(
+                422, "IDEMPOTENCY_KEY_REUSED", "Idempotency-Key đã được dùng cho một yêu cầu khác"
+            )
+        return JSONResponse(stored_body, stored_status or 200, headers={"Idempotent-Replayed": "true"})
 
     # Lỗi nghiệp vụ → exception lan ra, transaction rollback cả bản ghi khoá → client có thể thử lại
-    result = await handler()
+    db.info["open_idempotency_id"] = record_id
+    try:
+        result = await handler()
+    finally:
+        db.info.pop("open_idempotency_id", None)
     payload = jsonable_encoder(result)
     await db.execute(
         update(IdempotencyRecord)

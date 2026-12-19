@@ -10,6 +10,12 @@ class Role(StrEnum):
 
 
 class Perm(StrEnum):
+    POS_SELL = "pos:sell"
+    POS_TOPUP = "pos:topup"
+    TICKET_LOOKUP = "tickets:lookup"
+    TICKET_REFUND_MANUAL = "tickets:refund_manual"
+    PAYMENT_CONFIG = "payments:config"
+    PAYMENT_RECONCILE = "payments:reconcile"
     PROFILE = "profile:manage"
     TICKET_PURCHASE = "tickets:purchase"
     TICKET_OWN = "tickets:own"
@@ -28,10 +34,27 @@ class Perm(StrEnum):
 
 
 _VISITOR = {
-    Perm.PROFILE, Perm.TICKET_PURCHASE, Perm.TICKET_OWN, Perm.RIDE_READ,
-    Perm.BOOKING_OWN, Perm.QUEUE_OWN, Perm.WALLET_OWN,
+    Perm.PROFILE,
+    Perm.TICKET_PURCHASE,
+    Perm.TICKET_OWN,
+    Perm.RIDE_READ,
+    Perm.BOOKING_OWN,
+    Perm.QUEUE_OWN,
+    Perm.WALLET_OWN,
 }
-_STAFF = {Perm.PROFILE, Perm.RIDE_READ, Perm.SCAN_GATE, Perm.SCAN_RIDE, Perm.QUEUE_MANAGE}
+_STATIONS = {
+    "GATE": {Perm.SCAN_GATE, Perm.TICKET_LOOKUP},
+    "RIDE": {Perm.SCAN_RIDE, Perm.QUEUE_MANAGE},
+    "COUNTER": {Perm.POS_SELL, Perm.POS_TOPUP, Perm.TICKET_LOOKUP, Perm.PAYMENT_RECONCILE},
+}
+_STAFF = {Perm.PROFILE, Perm.RIDE_READ}
+
+
+def effective(user):
+    if user.role == "STAFF":
+        return _STAFF | _STATIONS.get(user.assigned_station_type, set())
+    return ROLE_PERMISSIONS.get(user.role, frozenset())
+
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
     Role.VISITOR: frozenset(_VISITOR),

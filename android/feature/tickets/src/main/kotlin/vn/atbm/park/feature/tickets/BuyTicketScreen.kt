@@ -13,28 +13,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,6 +36,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +52,6 @@ import vn.atbm.park.core.data.WalletRepository
 import vn.atbm.park.core.designsystem.component.ChipTone
 import vn.atbm.park.core.designsystem.component.CollectEffects
 import vn.atbm.park.core.designsystem.component.ErrorBanner
-import vn.atbm.park.core.designsystem.component.IconBadge
 import vn.atbm.park.core.designsystem.component.LoadingBox
 import vn.atbm.park.core.designsystem.component.ParkScaffold
 import vn.atbm.park.core.designsystem.component.PrimaryButton
@@ -64,31 +61,36 @@ import vn.atbm.park.core.designsystem.display
 import vn.atbm.park.core.designsystem.formatVnd
 import vn.atbm.park.core.designsystem.parkToday
 import vn.atbm.park.core.model.TicketType
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.util.UUID
-import javax.inject.Inject
 
 data class BuyTicketUiState(
     val isLoading: Boolean = true,
     val types: List<TicketType> = emptyList(),
-    val selectedTypeId: Long? = null,
+    val items: Map<Long, Int> = emptyMap(),
+    val schedule: vn.atbm.park.core.model.ParkSchedule? = null,
     val visitDate: LocalDate = parkToday(),
-    val quantity: Int = 1,
     val balance: Long? = null,
     val isPurchasing: Boolean = false,
     val error: String? = null,
 ) {
-    val selectedType: TicketType? get() = types.firstOrNull { it.id == selectedTypeId }
-    val total: Long get() = (selectedType?.price ?: 0) * quantity
-    val canPurchase: Boolean get() = selectedType != null && !isPurchasing
+    val quantity
+        get() = items.values.sum()
+
+    val total: Long
+        get() = types.sumOf { it.price * (items[it.id] ?: 0) }
+
+    val canPurchase
+        get() =
+            quantity in 1..10 &&
+                !isPurchasing &&
+                schedule?.isClosed == false &&
+                quantity <= (schedule?.available ?: 0)
 }
 
 @HiltViewModel
-internal class BuyTicketViewModel @Inject constructor(
-    private val tickets: TicketRepository,
-    private val wallet: WalletRepository,
-) : ViewModel() {
+internal class BuyTicketViewModel
+@Inject
+constructor(private val tickets: TicketRepository, private val wallet: WalletRepository) :
+    ViewModel() {
     private val _uiState = MutableStateFlow(BuyTicketUiState())
     val uiState: StateFlow<BuyTicketUiState> = _uiState.asStateFlow()
     private val _done = Channel<String>(Channel.BUFFERED)
@@ -99,12 +101,16 @@ internal class BuyTicketViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            loadDay(parkToday())
             val types = tickets.ticketTypes()
             val balance = wallet.balance().getOrNull()
             _uiState.update {
                 it.copy(
-                    isLoading = false, types = types.getOrDefault(emptyList()),
-                    selectedTypeId = types.getOrNull()?.firstOrNull()?.id, balance = balance,
+                    isLoading = false,
+                    types = types.getOrDefault(emptyList()),
+                    items =
+                        types.getOrNull()?.firstOrNull()?.let { t -> mapOf(t.id to 1) }.orEmpty(),
+                    balance = balance,
                     error = types.exceptionOrNull()?.message,
                 )
             }
@@ -116,19 +122,41 @@ internal class BuyTicketViewModel @Inject constructor(
         _uiState.update { it.transform().copy(error = null) }
     }
 
-    fun selectType(id: Long) = edit { copy(selectedTypeId = id) }
-    fun selectDate(date: LocalDate) = edit { copy(visitDate = date) }
-    fun changeQuantity(delta: Int) = edit { copy(quantity = (quantity + delta).coerceIn(1, 10)) }
+    private fun loadDay(date: LocalDate) {
+        viewModelScope.launch {
+            val result = tickets.schedule(date)
+            _uiState.update {
+                if (it.visitDate == date)
+                    it.copy(
+                        schedule = result.getOrNull(),
+                        error = result.exceptionOrNull()?.message,
+                    )
+                else it
+            }
+        }
+    }
+
+    fun selectDate(date: LocalDate) {
+        edit { copy(visitDate = date, schedule = null) }
+        loadDay(date)
+    }
+
+    fun changeQuantity(id: Long, delta: Int) = edit {
+        val old = items[id] ?: 0
+        val count = (old + delta).coerceIn(0, 10 - quantity + old)
+        copy(items = if (count == 0) items - id else items + (id to count))
+    }
 
     fun purchase() {
         val s = _uiState.value
-        val type = s.selectedType ?: return
+        if (!s.canPurchase) return
         _uiState.update { it.copy(isPurchasing = true, error = null) }
         viewModelScope.launch {
-            tickets.purchase(type.id, s.visitDate, s.quantity, idempotencyKey)
+            tickets
+                .purchaseCart(s.items, s.visitDate, idempotencyKey)
                 .onSuccess {
                     idempotencyKey = UUID.randomUUID().toString()
-                    _done.send("Đã mua ${it.size} vé ${type.name}")
+                    _done.send("Đã mua ${it.size} vé")
                 }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
             _uiState.update { it.copy(isPurchasing = false) }
@@ -136,21 +164,41 @@ internal class BuyTicketViewModel @Inject constructor(
     }
 }
 
-private fun DayOfWeek.shortVi(): String = when (this) {
-    DayOfWeek.MONDAY -> "T2"
-    DayOfWeek.TUESDAY -> "T3"
-    DayOfWeek.WEDNESDAY -> "T4"
-    DayOfWeek.THURSDAY -> "T5"
-    DayOfWeek.FRIDAY -> "T6"
-    DayOfWeek.SATURDAY -> "T7"
-    DayOfWeek.SUNDAY -> "CN"
-}
+private fun DayOfWeek.shortVi(): String =
+    when (this) {
+        DayOfWeek.MONDAY -> "T2"
+        DayOfWeek.TUESDAY -> "T3"
+        DayOfWeek.WEDNESDAY -> "T4"
+        DayOfWeek.THURSDAY -> "T5"
+        DayOfWeek.FRIDAY -> "T6"
+        DayOfWeek.SATURDAY -> "T7"
+        DayOfWeek.SUNDAY -> "CN"
+    }
 
 @Composable
 internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
     val vm: BuyTicketViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
     CollectEffects(vm.done) { onDone(it) }
+    val payment =
+        androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (payment.value)
+        vn.atbm.park.feature.wallet.PaymentFlow(
+            s.total,
+            vn.atbm.park.core.network.dto.Cart(
+                s.visitDate.toString(),
+                s.items.map { vn.atbm.park.core.network.dto.Line(it.key, it.value) },
+            ),
+            wallet = {
+                payment.value = false
+                vm.purchase()
+            },
+            close = { payment.value = false },
+            success = {
+                payment.value = false
+                onDone("Đã thanh toán giỏ vé")
+            },
+        )
     val insufficientBalance = s.balance != null && s.balance!! < s.total
 
     ParkScaffold(
@@ -159,12 +207,12 @@ internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
         onBack = onBack,
         bottomBar = {
             if (!s.isLoading) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 8.dp,
-                ) {
+                Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                     Column(Modifier.fillMaxWidth()) {
-                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
                         Column(
                             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -189,7 +237,9 @@ internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
                                 s.balance?.let { bal ->
                                     StatusChip(
                                         text = "Ví: ${formatVnd(bal)}",
-                                        tone = if (insufficientBalance) ChipTone.Danger else ChipTone.Success,
+                                        tone =
+                                            if (insufficientBalance) ChipTone.Danger
+                                            else ChipTone.Success,
                                     )
                                 }
                             }
@@ -202,7 +252,7 @@ internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
                             }
                             PrimaryButton(
                                 text = "Thanh toán • ${formatVnd(s.total)}",
-                                onClick = vm::purchase,
+                                onClick = { payment.value = true },
                                 enabled = s.canPurchase,
                                 loading = s.isPurchasing,
                                 leadingIcon = Icons.Filled.AccountBalanceWallet,
@@ -218,52 +268,37 @@ internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
             return@ParkScaffold
         }
         Column(
-            Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("1. Chọn hạng vé", style = MaterialTheme.typography.titleMedium)
             s.types.forEach { type ->
-                val selected = type.id == s.selectedTypeId
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = selected, role = Role.RadioButton) { vm.selectType(type.id) },
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.surface,
-                    ),
-                    border = BorderStroke(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                ) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(selected = selected, onClick = null)
-                        IconBadge(icon = Icons.Filled.ConfirmationNumber)
+                val count = s.items[type.id] ?: 0
+                SectionCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(type.name, style = MaterialTheme.typography.titleMedium)
-                            if (type.description.isNotBlank()) {
+                            Text(formatVnd(type.price), color = MaterialTheme.colorScheme.primary)
+                            if (type.fastPassQuota > 0) Text("${type.fastPassQuota} lượt Fast-Pass")
+                            if (type.minHeightCm != null)
                                 Text(
-                                    type.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    "Từ ${type.minHeightCm} cm" +
+                                        (type.maxHeightCm?.let { " đến $it cm" } ?: "")
                                 )
-                            }
                         }
-                        Text(
-                            formatVnd(type.price),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        FilledTonalIconButton(
+                            { vm.changeQuantity(type.id, -1) },
+                            enabled = count > 0,
+                        ) {
+                            Icon(Icons.Filled.Remove, "Giảm")
+                        }
+                        Text("$count")
+                        FilledTonalIconButton(
+                            { vm.changeQuantity(type.id, 1) },
+                            enabled = s.quantity < 10,
+                        ) {
+                            Icon(Icons.Filled.Add, "Tăng")
+                        }
                     }
                 }
             }
@@ -274,16 +309,20 @@ internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(vertical = 2.dp),
             ) {
-                items((0L..13L).map { today.plusDays(it) }) { day ->
+                items((0L..60L).map { today.plusDays(it) }) { day ->
                     val selected = day == s.visitDate
                     Surface(
                         onClick = { vm.selectDate(day) },
                         shape = RoundedCornerShape(14.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        ),
+                        color =
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surface,
+                        border =
+                            BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                            ),
                     ) {
                         Column(
                             Modifier.width(76.dp).padding(vertical = 10.dp, horizontal = 8.dp),
@@ -293,51 +332,31 @@ internal fun BuyTicketRoute(onBack: () -> Unit, onDone: (String) -> Unit) {
                             Text(
                                 if (day == today) "Hôm nay" else day.dayOfWeek.shortVi(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color =
+                                    if (selected)
+                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
                                 day.display().take(5),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurface,
+                                color =
+                                    if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
                 }
             }
 
-            Text("3. Số lượng vé", style = MaterialTheme.typography.titleMedium)
-            SectionCard {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Text("Số khách tham quan", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Tối đa 10 vé mỗi lần đặt • Ngày ${s.visitDate.display()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        FilledTonalIconButton(onClick = { vm.changeQuantity(-1) }, enabled = s.quantity > 1) {
-                            Icon(Icons.Filled.Remove, "Giảm")
-                        }
-                        Text("${s.quantity}", style = MaterialTheme.typography.headlineMedium)
-                        FilledTonalIconButton(onClick = { vm.changeQuantity(1) }, enabled = s.quantity < 10) {
-                            Icon(Icons.Filled.Add, "Tăng")
-                        }
-                    }
+            Text(
+                when {
+                    s.schedule == null -> "Đang kiểm tra lịch…"
+                    s.schedule?.isClosed == true -> "Ngày nghỉ"
+                    else -> "Còn ${s.schedule?.available} vé • Tối đa 10 vé mỗi đơn"
                 }
-            }
-
+            )
             ErrorBanner(s.error)
             Spacer(Modifier.height(8.dp))
         }

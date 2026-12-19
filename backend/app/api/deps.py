@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.rbac import Perm, has_permission
+from app.core.rbac import Perm, effective
 from app.core.tokens import decode_access_token
 from app.models import User
 
@@ -40,7 +40,7 @@ def require(perm: Perm):
     """Dependency kiểm tra quyền theo vai trò (ASVS 8.3.1: kiểm tra ở tầng server)."""
 
     async def _dep(user: Annotated[User, Depends(get_current_user)]) -> User:
-        if not has_permission(user.role, perm):
+        if perm not in effective(user):
             raise AppError(403, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này")
         return user
 

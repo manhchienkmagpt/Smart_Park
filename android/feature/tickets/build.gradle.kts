@@ -5,3 +5,8 @@ plugins {
 android {
     namespace = "vn.atbm.park.feature.tickets"
 }
+
+dependencies {
+    implementation(project(":core:network"))
+    implementation(project(":feature:wallet"))
+}

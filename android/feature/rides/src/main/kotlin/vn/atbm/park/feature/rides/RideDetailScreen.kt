@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Attractions
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Place
@@ -42,9 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -53,8 +50,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,11 +78,12 @@ import vn.atbm.park.core.designsystem.theme.ParkTheme
 import vn.atbm.park.core.model.Ride
 import vn.atbm.park.core.model.RideSlot
 import vn.atbm.park.core.model.RideStatus
-import java.time.LocalDate
-import java.util.UUID
-import javax.inject.Inject
 
 data class RideDetailUiState(
+    val partySize: Int = 1,
+    val vip: Boolean = false,
+    val vipAvailable: Int = 0,
+    val openQr: Long? = null,
     val ride: Ride? = null,
     val day: LocalDate = parkToday(),
     val slots: List<RideSlot> = emptyList(),
@@ -95,18 +95,54 @@ data class RideDetailUiState(
 )
 
 @HiltViewModel
-internal class RideDetailViewModel @Inject constructor(
+internal class RideDetailViewModel
+@Inject
+constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RideRepository,
+    private val tickets: vn.atbm.park.core.data.TicketRepository,
+    private val session: vn.atbm.park.core.data.SessionRepository,
 ) : ViewModel() {
     private val rideId = savedStateHandle.toRoute<RideDetailDestination>().rideId
     private val _uiState = MutableStateFlow(RideDetailUiState())
     val uiState: StateFlow<RideDetailUiState> = _uiState.asStateFlow()
+    val visitor =
+        (session.state.value as? vn.atbm.park.core.data.SessionState.SignedIn)?.user?.role ==
+            vn.atbm.park.core.model.Role.VISITOR
+    private var cachedTickets = listOf<vn.atbm.park.core.model.Ticket>()
+    private var lastWalk: Boolean? = null
+    private var queueKey = UUID.randomUUID().toString()
     private val bookingKeys = mutableMapOf<Long, String>()
 
     init {
         viewModelScope.launch {
-            repository.ride(rideId)
+            vn.atbm.park.core.data.ParkEvents.events.collect {
+                repository.ride(rideId).onSuccess { ride ->
+                    _uiState.update { it.copy(ride = ride) }
+                }
+                if (visitor) tickets.refreshTickets()
+            }
+        }
+        if (visitor)
+            viewModelScope.launch {
+                tickets.refreshTickets()
+                tickets.tickets.collect { list ->
+                    cachedTickets = list
+                    _uiState.update { state ->
+                        state.copy(
+                            vipAvailable =
+                                list.count {
+                                    it.visitDate == state.day &&
+                                        it.fastPassRemaining > 0 &&
+                                        it.status.name in listOf("ISSUED", "CHECKED_IN")
+                                }
+                        )
+                    }
+                }
+            }
+        viewModelScope.launch {
+            repository
+                .ride(rideId)
                 .onSuccess { ride -> _uiState.update { it.copy(ride = ride) } }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
         }
@@ -118,24 +154,61 @@ internal class RideDetailViewModel @Inject constructor(
     fun loadSlots(day: LocalDate) {
         // Huỷ request của ngày trước: kết quả cũ về muộn không được ghi đè ngày đang chọn
         slotsJob?.cancel()
-        _uiState.update { it.copy(day = day, slots = emptyList(), loadingSlots = true, error = null) }
-        slotsJob = viewModelScope.launch {
-            val result = repository.slots(rideId, day)
-            _uiState.update {
-                if (it.day != day) it
-                else it.copy(loadingSlots = false, slots = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message)
-            }
+        _uiState.update {
+            it.copy(
+                day = day,
+                vip = false,
+                vipAvailable =
+                    cachedTickets.count { t ->
+                        t.visitDate == day &&
+                            t.fastPassRemaining > 0 &&
+                            t.status.name in listOf("ISSUED", "CHECKED_IN")
+                    },
+                slots = emptyList(),
+                loadingSlots = true,
+                error = null,
+            )
         }
+        slotsJob =
+            viewModelScope.launch {
+                val result = repository.slots(rideId, day)
+                _uiState.update {
+                    if (it.day != day) it
+                    else
+                        it.copy(
+                            loadingSlots = false,
+                            slots = result.getOrDefault(emptyList()),
+                            error = result.exceptionOrNull()?.message,
+                        )
+                }
+            }
+    }
+
+    fun updateParty(count: Int, vip: Boolean) {
+        bookingKeys.clear()
+        queueKey = UUID.randomUUID().toString()
+        _uiState.update { it.copy(partySize = count, vip = vip && it.vipAvailable >= count) }
+    }
+
+    fun qrOpened() {
+        _uiState.update { it.copy(openQr = null) }
     }
 
     fun book(slot: RideSlot) {
+        val s = _uiState.value
         val key = bookingKeys.getOrPut(slot.id) { UUID.randomUUID().toString() }
         _uiState.update { it.copy(busySlotId = slot.id, error = null) }
         viewModelScope.launch {
-            repository.book(slot.id, key)
+            repository
+                .book(slot.id, key, s.partySize, s.vip)
                 .onSuccess {
                     bookingKeys.remove(slot.id)
-                    _uiState.update { s -> s.copy(message = "Đã đặt lượt ${it.startAt.displayTime()} — xem tại Lượt chơi của tôi") }
+                    _uiState.update { s ->
+                        s.copy(
+                            message =
+                                "Đã đặt lượt ${it.startAt.displayTime()} — xem tại Lượt chơi của tôi"
+                        )
+                    }
                     loadSlots(_uiState.value.day)
                 }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
@@ -143,11 +216,23 @@ internal class RideDetailViewModel @Inject constructor(
         }
     }
 
-    fun joinQueue() {
+    fun joinQueue(walk: Boolean) {
+        if (walk != lastWalk) queueKey = UUID.randomUUID().toString()
+        lastWalk = walk
+        val s = _uiState.value
         _uiState.update { it.copy(joiningQueue = true, error = null) }
         viewModelScope.launch {
-            repository.joinQueue(rideId)
-                .onSuccess { e -> _uiState.update { it.copy(message = "Đã vào hàng chờ, vị trí #${e.position ?: "-"}") } }
+            repository
+                .joinQueue(rideId, queueKey, s.partySize, s.vip, walk)
+                .onSuccess { e ->
+                    queueKey = UUID.randomUUID().toString()
+                    _uiState.update {
+                        it.copy(
+                            openQr = if (walk) e.id else null,
+                            message = if (walk) null else "Đã vào hàng chờ, vị trí #${e.position}",
+                        )
+                    }
+                }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
             _uiState.update { it.copy(joiningQueue = false) }
         }
@@ -157,7 +242,12 @@ internal class RideDetailViewModel @Inject constructor(
 }
 
 @Composable
-private fun InfoPill(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+private fun InfoPill(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
@@ -168,9 +258,18 @@ private fun InfoPill(icon: ImageVector, label: String, value: String, modifier: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
             Column {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(value, style = MaterialTheme.typography.titleSmall)
             }
         }
@@ -181,17 +280,26 @@ private fun InfoPill(icon: ImageVector, label: String, value: String, modifier: 
 internal fun RideDetailRoute(
     onBack: () -> Unit,
     onOpenMyRides: (() -> Unit)? = null,
+    onWalkQr: (Long) -> Unit,
 ) {
     val vm: RideDetailViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(s.openQr) {
+        s.openQr?.let {
+            vm.qrOpened()
+            onWalkQr(it)
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) {
         s.message?.let { msg ->
-            vn.atbm.park.core.designsystem.component.LucianToastVisuals(
-                message = msg,
-                actionLabel = if (onOpenMyRides != null) "Xem lượt" else null,
-                onAction = onOpenMyRides,
-            ).let { snackbar.showSnackbar(it) }
+            vn.atbm.park.core.designsystem.component
+                .LucianToastVisuals(
+                    message = msg,
+                    actionLabel = if (onOpenMyRides != null) "Xem lượt" else null,
+                    onAction = onOpenMyRides,
+                )
+                .let { snackbar.showSnackbar(it) }
             vm.messageShown()
         }
     }
@@ -203,7 +311,8 @@ internal fun RideDetailRoute(
         snackbarHostState = snackbar,
     ) { padding ->
         if (ride == null) {
-            if (s.error != null) ErrorBanner(s.error, Modifier.padding(padding).padding(16.dp)) else LoadingBox(Modifier.padding(padding))
+            if (s.error != null) ErrorBanner(s.error, Modifier.padding(padding).padding(16.dp))
+            else LoadingBox(Modifier.padding(padding))
             return@ParkScaffold
         }
         val open = ride.status == RideStatus.OPEN
@@ -217,18 +326,21 @@ internal fun RideDetailRoute(
         ) {
             item {
                 Box(
-                    Modifier
-                        .fillMaxWidth()
+                    Modifier.fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(MaterialTheme.shapes.large)
-                        .background(Brush.linearGradient(listOf(ext.heroStart, ext.heroEnd))),
+                        .background(Brush.linearGradient(listOf(ext.heroStart, ext.heroEnd)))
                 ) {
                     RideBannerImage(
                         rideName = ride.name,
                         imageUrl = ride.imageUrl,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    StatusChip(statusLabel, statusTone, Modifier.align(Alignment.TopStart).padding(12.dp))
+                    StatusChip(
+                        statusLabel,
+                        statusTone,
+                        Modifier.align(Alignment.TopStart).padding(12.dp),
+                    )
                 }
             }
 
@@ -237,7 +349,10 @@ internal fun RideDetailRoute(
                     if (ride.description.isNotBlank()) {
                         Text(ride.description, style = MaterialTheme.typography.bodyLarge)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         InfoPill(Icons.Filled.Place, "Khu vực", ride.zone, Modifier.weight(1f))
                         InfoPill(
                             Icons.Filled.Payments,
@@ -246,7 +361,10 @@ internal fun RideDetailRoute(
                             Modifier.weight(1f),
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         InfoPill(
                             Icons.Filled.AccessTime,
                             "Thời lượng",
@@ -263,8 +381,44 @@ internal fun RideDetailRoute(
                 }
             }
 
+            if (!vm.visitor) return@LazyColumn
             item {
-                SectionCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)) {
+                SectionCard {
+                    Text("Số người chơi", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(
+                            { vm.updateParty(s.partySize - 1, s.vip) },
+                            enabled = s.partySize > 1,
+                        ) {
+                            Text("−")
+                        }
+                        Text("  ${s.partySize} người  ")
+                        OutlinedButton(
+                            { vm.updateParty(s.partySize + 1, s.vip) },
+                            enabled = s.partySize < ride.capacityPerRun,
+                        ) {
+                            Text("+")
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Switch(
+                            s.vip,
+                            { vm.updateParty(s.partySize, it) },
+                            enabled = s.vipAvailable >= s.partySize,
+                        )
+                        Text(" Dùng Fast-Pass • ${s.vipAvailable} vé")
+                    }
+                    Text(
+                        if (s.vip) "0 ₫ • Miễn phí bằng VIP"
+                        else "Tổng phí: " + formatVnd(ride.price * s.partySize)
+                    )
+                }
+            }
+
+            item {
+                SectionCard(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                ) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -272,10 +426,15 @@ internal fun RideDetailRoute(
                     ) {
                         IconBadge(icon = Icons.Filled.Groups)
                         Column(Modifier.weight(1f)) {
-                            Text("Xếp hàng ảo tại công viên", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                if (ride.waitingCount == 0) "Hiện không có khách chờ — có thể vào chơi ngay!"
-                                else "${ride.waitingCount} người đang chờ • ước tính ~${ride.estimatedWaitMinutes} phút",
+                                "Xếp hàng ảo tại công viên",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                if (ride.waitingCount == 0)
+                                    "Hiện không có khách chờ — có thể vào chơi ngay!"
+                                else
+                                    "${ride.waitingCount} người đang chờ • ước tính ~${ride.estimatedWaitMinutes} phút",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -287,8 +446,10 @@ internal fun RideDetailRoute(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     PrimaryButton(
-                        text = if (open) "Vào hàng chờ ảo" else "Trò chơi đang tạm đóng",
-                        onClick = vm::joinQueue,
+                        text =
+                            if (open && ride.walkUpAvailable) "Chơi ngay • Nhận QR"
+                            else if (open) "Vào hàng chờ ảo" else "Trò chơi đang tạm đóng",
+                        onClick = { vm.joinQueue(ride.walkUpAvailable) },
                         enabled = open,
                         loading = s.joiningQueue,
                     )
@@ -305,28 +466,38 @@ internal fun RideDetailRoute(
                             Surface(
                                 onClick = { vm.loadSlots(day) },
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                ),
+                                color =
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surface,
+                                border =
+                                    BorderStroke(
+                                        1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant,
+                                    ),
                             ) {
                                 Column(
-                                    Modifier.width(74.dp).padding(vertical = 8.dp, horizontal = 8.dp),
+                                    Modifier.width(74.dp)
+                                        .padding(vertical = 8.dp, horizontal = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Text(
                                         if (day == today) "Hôm nay" else "Ngày",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color =
+                                            if (selected)
+                                                MaterialTheme.colorScheme.onPrimary.copy(
+                                                    alpha = 0.85f
+                                                )
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
                                         day.display().take(5),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurface,
+                                        color =
+                                            if (selected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -351,22 +522,31 @@ internal fun RideDetailRoute(
             }
 
             items(s.slots, key = { it.id }) { slot ->
-                val ratio = if (slot.capacity > 0) (slot.available.toFloat() / slot.capacity).coerceIn(0f, 1f) else 0f
-                val slotFull = slot.available <= 0
+                val ratio =
+                    if (slot.capacity > 0)
+                        (slot.available.toFloat() / slot.capacity).coerceIn(0f, 1f)
+                    else 0f
+                val slotFull = slot.available < s.partySize
                 SectionCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Text(
                                 "${slot.startAt.displayTime()} – ${slot.endAt.displayTime()}",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             StatusChip(
-                                text = if (slotFull) "Hết chỗ" else "Còn ${slot.available}/${slot.capacity} chỗ",
-                                tone = when {
-                                    slotFull -> ChipTone.Danger
-                                    ratio <= 0.25f -> ChipTone.Warning
-                                    else -> ChipTone.Success
-                                },
+                                text =
+                                    if (slotFull) "Hết chỗ"
+                                    else "Còn ${slot.available}/${slot.capacity} chỗ",
+                                tone =
+                                    when {
+                                        slotFull -> ChipTone.Danger
+                                        ratio <= 0.25f -> ChipTone.Warning
+                                        else -> ChipTone.Success
+                                    },
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -389,10 +569,8 @@ internal fun RideDetailRoute(
                     Spacer(Modifier.height(4.dp))
                     LinearProgressIndicator(
                         progress = { ratio },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(999.dp)),
+                        modifier =
+                            Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
                     )
                 }
             }

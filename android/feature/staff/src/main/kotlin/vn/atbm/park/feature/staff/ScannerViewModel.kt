@@ -3,6 +3,7 @@ package vn.atbm.park.feature.staff
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +16,6 @@ import vn.atbm.park.core.model.Ride
 import vn.atbm.park.core.model.RideQueueSummary
 import vn.atbm.park.core.model.ScanAction
 import vn.atbm.park.core.model.ScanResult
-import javax.inject.Inject
 
 data class ScannerUiState(
     val action: ScanAction = ScanAction.CHECK_IN,
@@ -27,16 +27,31 @@ data class ScannerUiState(
     val result: ScanResult? = null,
     val error: String? = null,
 ) {
-    val needsRide: Boolean get() = action == ScanAction.RIDE
-    val ready: Boolean get() = !needsRide || selectedRideId != null
+    val needsRide: Boolean
+        get() = action == ScanAction.RIDE
+
+    val ready: Boolean
+        get() = !needsRide || selectedRideId != null
 }
 
 @HiltViewModel
-internal class ScannerViewModel @Inject constructor(
+internal class ScannerViewModel
+@Inject
+constructor(
+    session: vn.atbm.park.core.data.SessionRepository,
+    val api: vn.atbm.park.core.network.ParkApi,
     private val staff: StaffRepository,
     private val rides: RideRepository,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ScannerUiState())
+    val user = (session.state.value as? vn.atbm.park.core.data.SessionState.SignedIn)?.user
+    val assigned = user?.assignedRideId
+    private val _uiState =
+        MutableStateFlow(
+            ScannerUiState(
+                action = if (assigned == null) ScanAction.CHECK_IN else ScanAction.RIDE,
+                selectedRideId = assigned,
+            )
+        )
     val uiState: StateFlow<ScannerUiState> = _uiState.asStateFlow()
 
     init {
@@ -46,11 +61,20 @@ internal class ScannerViewModel @Inject constructor(
         }
     }
 
-    fun selectAction(action: ScanAction) = _uiState.update { it.copy(action = action, result = null, isScanning = true) }
-    fun selectRide(id: Long) = _uiState.update { it.copy(selectedRideId = id, result = null, isScanning = true) }
+    fun selectAction(action: ScanAction) =
+        _uiState.update { it.copy(action = action, result = null, isScanning = true) }
+
+    fun selectRide(id: Long) =
+        _uiState.update { it.copy(selectedRideId = id, result = null, isScanning = true) }
+
     fun updateManual(token: String) = _uiState.update { it.copy(manualToken = token.take(1024)) }
+
     fun submitManual() = onScanned(_uiState.value.manualToken)
-    fun scanNext() = _uiState.update { it.copy(result = null, error = null, isScanning = true, manualToken = "") }
+
+    fun scanNext() =
+        _uiState.update {
+            it.copy(result = null, error = null, isScanning = true, manualToken = "")
+        }
 
     fun onScanned(token: String) {
         val s = _uiState.value
@@ -58,7 +82,8 @@ internal class ScannerViewModel @Inject constructor(
         // Dừng nhận khung hình mới cho tới khi nhân viên bấm "Quét tiếp" → tránh gửi trùng
         _uiState.update { it.copy(isScanning = false, isSubmitting = true, error = null) }
         viewModelScope.launch {
-            staff.scan(token, s.action, if (s.needsRide) s.selectedRideId else null)
+            staff
+                .scan(token, s.action, if (s.needsRide) s.selectedRideId else null)
                 .onSuccess { r -> _uiState.update { it.copy(result = r) } }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
             _uiState.update { it.copy(isSubmitting = false) }
@@ -78,10 +103,9 @@ data class QueueControlUiState(
 )
 
 @HiltViewModel
-internal class QueueControlViewModel @Inject constructor(
-    private val staff: StaffRepository,
-    private val rides: RideRepository,
-) : ViewModel() {
+internal class QueueControlViewModel
+@Inject
+constructor(private val staff: StaffRepository, private val rides: RideRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(QueueControlUiState())
     val uiState: StateFlow<QueueControlUiState> = _uiState.asStateFlow()
 
@@ -100,7 +124,8 @@ internal class QueueControlViewModel @Inject constructor(
     fun refresh() {
         val id = _uiState.value.selectedRideId ?: return
         viewModelScope.launch {
-            staff.rideQueue(id)
+            staff
+                .rideQueue(id)
                 .onSuccess { s -> _uiState.update { it.copy(summary = s, error = null) } }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
         }
@@ -110,13 +135,15 @@ internal class QueueControlViewModel @Inject constructor(
         val id = _uiState.value.selectedRideId ?: return
         _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            staff.callNext(id)
+            staff
+                .callNext(id)
                 .onSuccess { called ->
                     _uiState.update {
                         it.copy(
                             lastCalled = called,
-                            message = if (called.isEmpty()) "Chưa có khách nào đang chờ"
-                            else "Đã mời ${called.size} khách vào lượt tiếp theo",
+                            message =
+                                if (called.isEmpty()) "Chưa có khách nào đang chờ"
+                                else "Đã mời ${called.size} khách vào lượt tiếp theo",
                             isWarningMessage = called.isEmpty(),
                         )
                     }

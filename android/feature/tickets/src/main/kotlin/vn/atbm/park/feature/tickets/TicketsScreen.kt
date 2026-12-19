@@ -64,8 +64,15 @@ import vn.atbm.park.core.designsystem.parkToday
 import vn.atbm.park.core.model.Ticket
 import vn.atbm.park.core.model.TicketStatus
 
+internal fun batchEligible(selected:List<Long>,tickets:List<Ticket>,ticket:Ticket):Boolean {
+    if(ticket.id in selected)return true
+    val inside=selected.firstOrNull()?.let{ id->tickets.firstOrNull{it.id==id}?.status==TicketStatus.CHECKED_IN }
+    return selected.size<10 && (inside==null || inside==(ticket.status==TicketStatus.CHECKED_IN))
+}
+
 internal fun TicketStatus.label(): Pair<String, ChipTone> = when (this) {
     TicketStatus.ISSUED -> "Chưa sử dụng" to ChipTone.Info
+    TicketStatus.TEMP_OUT -> "Tạm ra ngoài" to ChipTone.Warning
     TicketStatus.CHECKED_IN -> "Đang trong công viên" to ChipTone.Success
     TicketStatus.CHECKED_OUT -> "Đã ra về" to ChipTone.Neutral
     TicketStatus.CANCELLED -> "Đã huỷ" to ChipTone.Danger
@@ -79,10 +86,12 @@ private enum class TicketFilter(val title: String) {
 }
 
 @Composable
-internal fun TicketsRoute(onBack: () -> Unit, onBuy: () -> Unit, onShowQr: (Long) -> Unit) {
+internal fun TicketsRoute(onBack: () -> Unit, onBuy: () -> Unit, onShowQr: (List<Long>) -> Unit) {
     val vm: TicketsViewModel = hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(vm) { vn.atbm.park.core.data.ParkEvents.events.collect { vm.refresh() } }
     val s by vm.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var selection by remember(s.tickets) { mutableStateOf(emptyList<Long>()) }
     var filter by rememberSaveable { mutableStateOf(TicketFilter.ALL) }
     var pendingCancelTicket by remember { mutableStateOf<Ticket?>(null) }
 
@@ -115,13 +124,13 @@ internal fun TicketsRoute(onBack: () -> Unit, onBuy: () -> Unit, onShowQr: (Long
     }
 
     val activeTickets = remember(s.tickets) {
-        s.tickets.filter { it.status in setOf(TicketStatus.ISSUED, TicketStatus.CHECKED_IN) }
+        s.tickets.filter { it.status in setOf(TicketStatus.ISSUED, TicketStatus.TEMP_OUT, TicketStatus.CHECKED_IN) }
     }
     val filteredTickets = remember(s.tickets, filter) {
         when (filter) {
             TicketFilter.ALL -> s.tickets
             TicketFilter.ACTIVE -> activeTickets
-            TicketFilter.HISTORY -> s.tickets.filterNot { it.status in setOf(TicketStatus.ISSUED, TicketStatus.CHECKED_IN) }
+            TicketFilter.HISTORY -> s.tickets.filterNot { it.status in setOf(TicketStatus.ISSUED, TicketStatus.TEMP_OUT, TicketStatus.CHECKED_IN) }
         }
     }
 
@@ -135,9 +144,9 @@ internal fun TicketsRoute(onBack: () -> Unit, onBuy: () -> Unit, onShowQr: (Long
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onBuy,
+                onClick = { if(selection.isEmpty()) onBuy() else onShowQr(selection) },
                 icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text("Mua vé", fontWeight = FontWeight.Bold) },
+                text = { Text(if(selection.isEmpty()) "Mua vé" else "Xuất QR nhóm (${selection.size} vé)", fontWeight = FontWeight.Bold) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )
@@ -192,10 +201,18 @@ internal fun TicketsRoute(onBack: () -> Unit, onBuy: () -> Unit, onShowQr: (Long
                 }
             }
 
-            items(filteredTickets, key = { it.id }) { ticket ->
+            items(filteredTickets.sortedByDescending { it.orderId ?: 0L }, key = { it.id }) { ticket ->
+                if(ticket.visitDate==parkToday() && ticket in activeTickets){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        androidx.compose.material3.Checkbox(ticket.id in selection,{ selected->
+                            selection=if(selected)selection+ticket.id else selection-ticket.id
+                        },enabled=batchEligible(selection,s.tickets,ticket))
+                        Text("Chọn vé #${ticket.id} • Đơn ${ticket.orderId ?: "cũ"}")
+                    }
+                }
                 TicketCard(
                     ticket = ticket,
-                    onShowQr = { onShowQr(ticket.id) },
+                    onShowQr = { onShowQr(listOf(ticket.id)) },
                     onCancel = { pendingCancelTicket = ticket },
                 )
             }
@@ -208,8 +225,8 @@ internal fun TicketCard(ticket: Ticket, onShowQr: () -> Unit, onCancel: () -> Un
     val (label, tone) = ticket.status.label()
     val palette = tone.resolveColors()
     val today = parkToday()
-    val qrAvailable = ticket.visitDate == today && ticket.status in setOf(TicketStatus.ISSUED, TicketStatus.CHECKED_IN)
-    val canCancel = ticket.status == TicketStatus.ISSUED && ticket.visitDate.isAfter(today)
+    val qrAvailable = ticket.visitDate == today && ticket.status in setOf(TicketStatus.ISSUED, TicketStatus.TEMP_OUT, TicketStatus.CHECKED_IN)
+    val canCancel = ticket.status == TicketStatus.ISSUED && !ticket.visitDate.isBefore(today)
 
     TicketPassCard(
         modifier = modifier,
@@ -219,13 +236,14 @@ internal fun TicketCard(ticket: Ticket, onShowQr: () -> Unit, onCancel: () -> Un
                 SmartParkLogoMark(size = 18.dp, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "SMART PARK • VÉ #${ticket.id}",
+                    "SMART PARK • Mã vé #${ticket.id}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 StatusChip(label, tone)
             }
+            if(ticket.fastPassRemaining>0)Text("Còn ${ticket.fastPassRemaining} lượt Fast-Pass")
             Text(ticket.ticketTypeName, style = MaterialTheme.typography.headlineSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
@@ -276,14 +294,14 @@ internal fun TicketCard(ticket: Ticket, onShowQr: () -> Unit, onCancel: () -> Un
                         Icon(Icons.Filled.QrCode2, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (ticket.status == TicketStatus.ISSUED) "Mở QR vào cổng" else "Mở QR ra cổng",
+                            if(ticket.status==TicketStatus.CHECKED_IN) "QR ra cổng" else "QR vào cổng",
                             fontWeight = FontWeight.Bold,
                         )
                     }
                 } else {
                     Text(
                         when {
-                            ticket.status == TicketStatus.ISSUED && ticket.visitDate.isAfter(today) ->
+                            ticket.status == TicketStatus.ISSUED && !ticket.visitDate.isBefore(today) ->
                                 "Mã QR tự kích hoạt vào ngày ${ticket.visitDate.display()}"
                             ticket.status == TicketStatus.CHECKED_OUT -> "Chuyến tham quan đã hoàn tất"
                             ticket.status == TicketStatus.CANCELLED -> "Vé đã được hoàn tiền vào ví"

@@ -1,7 +1,8 @@
 # Công viên giải trí thông minh tích hợp cơ chế bảo mật — ATBM Team 8
 
-Hệ thống quản lý và trải nghiệm công viên giải trí: app Android (Kotlin + Jetpack Compose) và
-backend FastAPI + PostgreSQL chạy bằng Docker, tích hợp 5 cơ chế bảo mật của đề tài.
+Khách và nhân viên hiện trường dùng Android hoặc Smart Park trên iPhone. Quản trị viên và nhân viên quầy dùng [Web Portal](https://localhost/). FastAPI, PostgreSQL 17 và Nginx chạy bằng Docker Compose.
+
+Xem [hướng dẫn vận hành](docs/operations.md) để cấu hình chốt trực, cổng thanh toán, OTP và đối soát.
 
 | Cơ chế | Hiện thực | Vị trí chính |
 | --- | --- | --- |
@@ -13,7 +14,11 @@ backend FastAPI + PostgreSQL chạy bằng Docker, tích hợp 5 cơ chế bảo
 
 Chi tiết: [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) ·
 [docs/security-testing.md](docs/security-testing.md) · API: [docs/openapi.json](docs/openapi.json)
-(Swagger UI tại `https://localhost/api/docs`).
+(Swagger UI tại `https://localhost/docs`).
+
+## Khởi động trên Windows
+
+Nhấp đúp [Start-Android.cmd](Start-Android.cmd) để chạy Docker Desktop, máy chủ, giả lập park35, ứng dụng Android và Web quản trị. Dùng [Start-SmartPark.cmd](Start-SmartPark.cmd) khi chỉ cần máy chủ và mã QR cài iPhone. Cả hai dùng môi trường chính.
 
 ## Chạy backend
 
@@ -29,16 +34,17 @@ Windows dùng `curl` Schannel thì thêm `--ssl-no-revoke` (CA nội bộ không
 
 | Dịch vụ | Địa chỉ |
 | --- | --- |
+| Web Portal | `https://localhost/` |
 | API (HTTPS) | `https://localhost/api/v1` — HTTP 80 tự chuyển sang HTTPS |
-| Swagger UI | `https://localhost/api/docs` |
+| Swagger UI | `https://localhost/docs` |
 | Hộp thư OTP (Mailpit) | `http://localhost:8025` |
 
 Tài khoản demo (mật khẩu nằm trong `.env`): `admin@park.local`, `staff@park.local`, `visitor@park.local`.
 
-Chạy bộ test backend (58 test, gồm test bảo mật và đồng thời trên PostgreSQL thật):
+Chạy bộ test backend (gồm test bảo mật và đồng thời trên PostgreSQL thật):
 
 ```bash
-docker compose --profile test run --rm tests
+docker compose --profile test run --rm --build tests
 ```
 
 ## Chạy app Android
@@ -60,9 +66,14 @@ cd android
 ## Cấu trúc
 
 ```
+web/         React 19 + TypeScript, Vite, Tailwind CSS, SSE qua fetch
 backend/     FastAPI (app/core: bảo mật, app/services: nghiệp vụ, app/api: router), Alembic, tests
 android/     app + core:{model,security,network,data,designsystem} + feature:{auth,tickets,rides,wallet,staff,admin}
 infra/       nginx, script sinh .env, SQL tạo DB test
 docs/        kiến trúc, bảo mật, kết quả kiểm thử, OpenAPI
 .claude/     29 skill có sẵn + 6 custom skill dùng để xây dựng dự án (xem .claude/skills/SOURCES.md)
 ```
+
+### Smart Park trên iPhone
+
+Chạy `Start-SmartPark.cmd` trên Windows để mở trang QR cài PWA. Máy chủ chạy tại [Web Portal](https://localhost/) và [ứng dụng di động](https://localhost/app/). Trên iPhone, dùng IP Wi-Fi hiển thị trong script. Xem [hướng dẫn chứng chỉ, cài đặt và tài khoản](docs/operations.md#cài-smart-park-lên-iphone).

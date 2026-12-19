@@ -4,9 +4,9 @@ import asyncio
 import base64
 import json
 
+from app.core.qr import QrSigner, get_qr_signer
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from app.core.qr import QrSigner, get_qr_signer
 from tests.helpers import account, buy_ticket, create_ticket_type, scan
 
 API = "/api/v1"
@@ -14,7 +14,7 @@ API = "/api/v1"
 
 async def _setup(client):
     visitor = await account(client, balance=1_000_000)
-    staff = await account(client, role="STAFF")
+    staff = await account(client, role="STAFF", station="GATE")
     type_id = await create_ticket_type()
     ticket = (await buy_ticket(client, visitor, type_id))[0]
     qr = (await client.get(f"{API}/tickets/{ticket['id']}/qr", headers=visitor.headers)).json()
@@ -67,7 +67,7 @@ async def test_garbage_and_wrong_type(client):
     for junk in ("hello", "PK1.%%%.###", "PK2." + token[4:], "PK1.a.b.c"):
         res = await scan(client, staff, junk, "CHECK_IN")
         assert res["accepted"] is False and res["code"] in ("INVALID_FORMAT", "INVALID_SIGNATURE")
-    res = await scan(client, staff, token, "RIDE", ride_id=1)
+    res = await scan(client, await account(client, role="ADMIN"), token, "RIDE", ride_id=1)
     assert res["accepted"] is False and res["code"] == "WRONG_TYPE"
 
 
@@ -86,6 +86,7 @@ async def test_rejected_scan_does_not_consume_nonce_and_is_audited(client):
     assert res["accepted"] is False and res["code"] == "INVALID_STATE"
     assert (await scan(client, staff, token, "CHECK_IN"))["accepted"] is True
     admin = await account(client, role="ADMIN")
-    logs = (await client.get(f"{API}/admin/audit-logs?action=QR_SCAN_REJECTED",
-                             headers=admin.headers)).json()
+    logs = (
+        await client.get(f"{API}/admin/audit-logs?action=QR_SCAN_REJECTED", headers=admin.headers)
+    ).json()
     assert logs and logs[0]["detail"]["reason"] == "INVALID_STATE"

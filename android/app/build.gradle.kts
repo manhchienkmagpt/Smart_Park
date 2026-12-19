@@ -8,9 +8,18 @@ plugins {
     id("park.android.hilt")
 }
 
+val parkDemo = providers.gradleProperty("parkDemo").orNull == "true"
+if (parkDemo) layout.buildDirectory.set(project.file("build/demo"))
+
 android {
     namespace = "vn.atbm.park"
     compileSdk = 35
+    if (parkDemo) {
+        sourceSets.getByName("debug") {
+            java.srcDir("src/parkDemo/kotlin")
+            manifest.srcFile("src/parkDemo/AndroidManifest.xml")
+        }
+    }
 
     defaultConfig {
         applicationId = "vn.atbm.park"
@@ -22,6 +31,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (parkDemo) applicationIdSuffix = ".demo"
+        }
         release {
             // R8: thu gọn + làm rối mã (skill code-obfuscation). Ký release bằng keystore riêng của nhóm.
             isMinifyEnabled = true

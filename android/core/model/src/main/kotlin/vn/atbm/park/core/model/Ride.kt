@@ -17,6 +17,7 @@ data class Ride(
     val status: RideStatus,
     val waitingCount: Int,
     val estimatedWaitMinutes: Int,
+    val walkUpAvailable:Boolean=false,
 )
 
 data class RideSlot(
@@ -38,6 +39,9 @@ data class Booking(
     val endAt: Instant,
     val status: BookingStatus,
     val pricePaid: Long,
+    val partySize: Int = 1,
+    val vipPassUsed: Int = 0,
+    val isPriority: Boolean = false,
 )
 
 enum class QueueStatus { WAITING, CALLED, RIDDEN, CANCELLED, EXPIRED }
@@ -51,6 +55,10 @@ data class QueueEntry(
     val calledAt: Instant?,
     val position: Int?,
     val estimatedWaitMinutes: Int?,
+    val partySize: Int = 1,
+    val vipPassUsed: Int = 0,
+    val isPriority: Boolean = false,
+    val pricePaid: Long = 0,
 )
 
 data class RideQueueSummary(val rideId: Long, val waiting: Int, val called: Int, val estimatedWaitMinutes: Int)

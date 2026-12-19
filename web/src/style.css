@@ -1,0 +1,388 @@
+@import "tailwindcss";
+:root {
+  font:
+    15px/1.55 "Segoe UI",
+    system-ui,
+    sans-serif;
+  color: #17333a;
+  background: #f2f6f5;
+  --pine: #063d40;
+  --teal: #00766c;
+  --border: #dde7e5;
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #d0dfdd;
+  border-radius: 9px;
+  padding: 9px 13px;
+  background: white;
+  max-width: 100%;
+  color: var(--pine);
+}
+button,
+.logo {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 600;
+}
+button {
+  cursor: pointer;
+  font-size: 14px;
+  justify-content: center;
+}
+button:hover {
+  background: #e2f4ed;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.primary {
+  background: var(--teal);
+  color: white;
+  border-color: transparent;
+}
+.primary:hover {
+  background: var(--pine);
+}
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  margin: 10px 0;
+}
+input,
+select {
+  font-weight: 400;
+  min-width: 0;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--teal);
+}
+h1 {
+  font-size: clamp(23px, 3vw, 31px);
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+h2 {
+  font-size: 18px;
+  font-weight: 650;
+  margin: 6px 0 15px;
+}
+p,
+.empty {
+  color: #627979;
+  font-size: 14px;
+}
+.logo {
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  margin: 8px 10px 32px;
+}
+.logo svg {
+  color: #80ddab;
+}
+nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 240px;
+  padding: 19px 16px;
+  overflow: auto;
+  background: var(--pine);
+  display: flex;
+  flex-direction: column;
+  color: white;
+  z-index: 4;
+  gap: 3px;
+}
+nav button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 13px;
+  background: none;
+  border: none;
+  color: #c9ddda;
+  padding: 11px 14px;
+  font-weight: 500;
+}
+nav button.active {
+  background: #bbf2d2;
+  color: var(--pine);
+  font-weight: 700;
+}
+nav button:not(.active):hover {
+  background: #17605d;
+}
+footer {
+  margin-top: auto;
+  border-top: 1px solid #38706d;
+  padding: 20px 12px 0;
+}
+footer p {
+  color: #96c9c5;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+footer button {
+  padding-left: 0;
+}
+main {
+  margin-left: 240px;
+  padding: 32px clamp(18px, 4vw, 64px);
+  max-width: 1730px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 8px 0 18px;
+}
+header.row {
+  margin-bottom: 30px;
+}
+small,
+.badge {
+  font-weight: 600;
+  background: #ddf4e9;
+  color: #13673f;
+  border-radius: 20px;
+  padding: 5px 12px;
+}
+section,
+article,
+dialog,
+.entry form {
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 6px #003c351f;
+  border-radius: 16px;
+  background: white;
+  padding: 23px;
+  min-width: 0;
+  margin-bottom: 21px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 22px;
+}
+article {
+  margin: 0;
+}
+article svg {
+  float: right;
+  color: var(--teal);
+}
+article strong {
+  font-size: clamp(22px, 2vw, 30px);
+  display: block;
+  margin-top: 16px;
+}
+article:first-child {
+  background: var(--pine);
+  color: white;
+}
+article:first-child :is(p, svg) {
+  color: #bcf4d5;
+}
+.bar {
+  margin: 10px 0;
+}
+.bar .row {
+  margin-bottom: 0;
+  font-size: 14px;
+}
+progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--teal);
+}
+.scroll {
+  overflow: auto;
+  max-height: 67vh;
+  margin: 14px 0;
+}
+table {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+}
+th,
+td {
+  border-bottom: 1px solid var(--border);
+  padding: 14px 12px;
+  max-width: 390px;
+  overflow-wrap: anywhere;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: #edf5f3;
+  white-space: nowrap;
+  color: #456061;
+  font-weight: 600;
+}
+td button {
+  padding: 6px 10px;
+}
+tr:hover {
+  background: #f9fcfa;
+}
+.badge {
+  font-size: 12px;
+}
+.CANCELLED,
+.CLOSED,
+.MAINTENANCE,
+.REVIEW,
+.warning {
+  color: #97331f;
+  background: #fff0e6;
+}
+.warning {
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.empty {
+  text-align: center;
+  padding: 40px;
+}
+dialog {
+  margin: auto;
+  width: min(570px, 95vw);
+  max-height: 90vh;
+}
+dialog::backdrop {
+  background: #03252ca8;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  margin-bottom: 18px;
+}
+form button.primary {
+  width: 100%;
+}
+.entry {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 10% 0, #267765, transparent 48%), var(--pine);
+  padding: 16px;
+}
+.entry form {
+  width: min(430px, 100%);
+  padding: 36px;
+}
+.entry .logo {
+  margin-left: 0;
+  color: var(--pine);
+}
+.entry svg {
+  color: var(--teal);
+}
+.entry p {
+  margin-bottom: 28px;
+}
+.entry button {
+  margin-top: 24px;
+}
+.mobile {
+  display: none;
+}
+[role="status"] {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  background: #122f35;
+  color: white;
+  padding: 14px 22px;
+  border-radius: 12px;
+  z-index: 10;
+}
+hr {
+  margin: 25px 0;
+  border-color: var(--border);
+}
+@media (max-width: 950px) {
+  nav {
+    display: none;
+  }
+  nav.visibleNav {
+    display: flex;
+    top: 70px;
+  }
+  main {
+    margin: 0;
+    padding: 16px;
+  }
+  .mobile {
+    display: flex;
+  }
+  header p {
+    display: none;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  section,
+  article {
+    padding: 15px;
+  }
+}
+@media (max-width: 580px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .metrics article svg,
+  header small {
+    display: none;
+  }
+  article strong {
+    font-size: 18px;
+  }
+}
+
+button.danger,
+[role="alert"] {
+  color: #b52936;
+}
+button.destroy {
+  background: #b52936;
+  color: white;
+}
+.method {
+  padding: 14px 0;
+  border-bottom: 1px solid #879baf38;
+}
+.method div {
+  flex: 1;
+}
+.method [aria-checked="true"] {
+  background: #066659;
+  color: white;
+}
+dialog form label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

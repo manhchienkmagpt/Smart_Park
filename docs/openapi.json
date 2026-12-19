@@ -235,6 +235,47 @@
         }
       }
     },
+    "/api/v1/auth/verify-reset-code": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify Reset Code",
+        "operationId": "verify_reset_code_api_v1_auth_verify_reset_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOtpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/reset-password": {
       "post": {
         "tags": [
@@ -274,6 +315,214 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/auth/web/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Web Login",
+        "operationId": "web_login_api_v1_auth_web_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/web/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Web Refresh",
+        "operationId": "web_refresh_api_v1_auth_web_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/web/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Web Logout",
+        "operationId": "web_logout_api_v1_auth_web_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mobile/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mobile Login",
+        "operationId": "mobile_login_api_v1_auth_mobile_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mobile/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mobile Refresh",
+        "operationId": "mobile_refresh_api_v1_auth_mobile_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mobile/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mobile Logout",
+        "operationId": "mobile_logout_api_v1_auth_mobile_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mobile/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mobile Password",
+        "operationId": "mobile_password_api_v1_auth_mobile_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/users/me": {
@@ -796,6 +1045,112 @@
         }
       }
     },
+    "/api/v1/orders": {
+      "get": {
+        "summary": "Orders",
+        "operationId": "orders_api_v1_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response Orders Api V1 Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/batch-qr": {
+      "post": {
+        "summary": "Batch",
+        "operationId": "batch_api_v1_tickets_batch_qr_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchQrIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/tickets/{ticket_id}": {
       "get": {
         "tags": [
@@ -1305,49 +1660,44 @@
       }
     },
     "/api/v1/queue": {
-      "get": {
-        "tags": [
-          "queue"
-        ],
-        "summary": "My Queue",
-        "operationId": "my_queue_api_v1_queue_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/QueueEntryOut"
-                  },
-                  "type": "array",
-                  "title": "Response My Queue Api V1 Queue Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      },
       "post": {
         "tags": [
           "queue"
         ],
         "summary": "Join Queue",
         "operationId": "join_queue_api_v1_queue_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/QueueJoinIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -1370,12 +1720,105 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "queue"
+        ],
+        "summary": "My Queue",
+        "operationId": "my_queue_api_v1_queue_get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QueueEntryOut"
+                  },
+                  "title": "Response My Queue Api V1 Queue Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rides/{ride_id}/walk-up": {
+      "post": {
+        "summary": "Walk Up",
+        "operationId": "walk_up_api_v1_rides__ride_id__walk_up_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ride_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ride Id"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkUpIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueEntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/queue/{entry_id}": {
@@ -1623,6 +2066,312 @@
         }
       }
     },
+    "/api/v1/staff/rides/{ride_id}/board": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Board",
+        "operationId": "board_api_v1_staff_rides__ride_id__board_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ride_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ride Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RideOperationalOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/customers": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Customers",
+        "operationId": "customers_api_v1_staff_customers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/tickets/lookup": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Lookup",
+        "operationId": "lookup_api_v1_staff_tickets_lookup_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/tickets/{ticket_id}/manual-checkin": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Manual",
+        "operationId": "manual_api_v1_staff_tickets__ticket_id__manual_checkin_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/pos/orders": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Sell",
+        "operationId": "sell_api_v1_staff_pos_orders_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosOrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/pos/topup": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Topup",
+        "operationId": "topup_api_v1_staff_pos_topup_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosTopupIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/stats": {
       "get": {
         "tags": [
@@ -1732,6 +2481,50 @@
                     "$ref": "#/components/schemas/AdminUserOut"
                   },
                   "title": "Response List Users Api V1 Admin Users Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create User",
+        "operationId": "create_user_api_v1_admin_users_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployee"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
                 }
               }
             }
@@ -1999,7 +2792,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(ISSUED|CHECKED_IN|CHECKED_OUT|CANCELLED)$"
+                  "pattern": "^(ISSUED|CHECKED_IN|TEMP_OUT|CHECKED_OUT|CANCELLED)$"
                 },
                 {
                   "type": "null"
@@ -2527,12 +3320,1893 @@
           }
         }
       }
+    },
+    "/api/v1/admin/rides/{ride_id}/impact": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ride Impact",
+        "operationId": "ride_impact_api_v1_admin_rides__ride_id__impact_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ride_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ride Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/schedules/{day}/impact": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Schedule Impact",
+        "operationId": "schedule_impact_api_v1_admin_schedules__day__impact_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/orders": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Orders",
+        "operationId": "orders_api_v1_admin_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response Orders Api V1 Admin Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tickets/{ticket_id}/refund": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Refund",
+        "operationId": "refund_api_v1_admin_tickets__ticket_id__refund_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/stream": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Stream",
+        "operationId": "stream_api_v1_events_stream_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/payments/channels": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Channels",
+        "operationId": "channels_api_v1_payments_channels_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/payments/methods": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Channels",
+        "operationId": "channels_api_v1_payments_methods_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/payment-channels": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Admin Channels",
+        "operationId": "admin_channels_api_v1_admin_payment_channels_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Add",
+        "operationId": "add_api_v1_admin_payment_channels_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Channel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/payment-channels/{cid}": {
+      "patch": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Patch",
+        "operationId": "patch_api_v1_admin_payment_channels__cid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Channel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Disable",
+        "operationId": "disable_api_v1_admin_payment_channels__cid__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/linked-methods": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Methods",
+        "operationId": "methods_api_v1_payments_linked_methods_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Link",
+        "operationId": "link_api_v1_payments_linked_methods_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Link"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/payments/linked-methods/{mid}/verify": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Verify",
+        "operationId": "verify_api_v1_payments_linked_methods__mid__verify_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTP"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/linked-methods/{mid}": {
+      "patch": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Default Method",
+        "operationId": "default_method_api_v1_payments_linked_methods__mid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Mid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Unlink",
+        "operationId": "unlink_api_v1_payments_linked_methods__mid__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Mid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Create",
+        "operationId": "create_api_v1_payments_intents_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Intent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "History",
+        "operationId": "history_api_v1_payments_intents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentOut"
+                  },
+                  "title": "Response History Api V1 Payments Intents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents/{iid}/confirm-linked": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Confirm",
+        "operationId": "confirm_api_v1_payments_intents__iid__confirm_linked_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Iid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTP"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents/{iid}": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_payments_intents__iid__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Iid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/payment-intents": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Pending",
+        "operationId": "pending_api_v1_staff_payment_intents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentOut"
+                  },
+                  "title": "Response Pending Api V1 Staff Payment Intents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/payment-intents/{iid}/approve": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Approve",
+        "operationId": "approve_api_v1_staff_payment_intents__iid__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Iid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/payment-intents/{iid}/reject": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Reject",
+        "operationId": "reject_api_v1_staff_payment_intents__iid__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Iid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/webhooks/{provider}": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Callback",
+        "operationId": "callback_api_v1_payments_webhooks__provider__post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/webhooks/vnpay": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Vnpay",
+        "operationId": "vnpay_api_v1_payments_webhooks_vnpay_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/payment-intents/{iid}/simulate-webhook": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Simulate",
+        "operationId": "simulate_api_v1_admin_payment_intents__iid__simulate_webhook_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Iid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settlement-account": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Current Destination",
+        "operationId": "current_destination_api_v1_admin_settlement_account_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Replace Destination",
+        "operationId": "replace_destination_api_v1_admin_settlement_account_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Destination"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Delete Destination",
+        "operationId": "delete_destination_api_v1_admin_settlement_account_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settlement-account/preview": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Preview",
+        "operationId": "preview_api_v1_admin_settlement_account_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Destination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/payments/options": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Options",
+        "operationId": "options_api_v1_payments_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/payment-methods": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Methods Admin",
+        "operationId": "methods_admin_api_v1_admin_payment_methods_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/payment-methods/{provider}": {
+      "patch": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Toggle",
+        "operationId": "toggle_api_v1_admin_payment_methods__provider__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BANK_VIETQR",
+                "MOMO",
+                "VNPAY",
+                "WALLET",
+                "LINKED"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Toggle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settlement-archive": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Old Destinations",
+        "operationId": "old_destinations_api_v1_admin_settlement_archive_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/settlement-archive/{sid}/restore": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Restore Destination",
+        "operationId": "restore_destination_api_v1_admin_settlement_archive__sid__restore_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/archive": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Archived",
+        "operationId": "archived_api_v1_admin_archive_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/{kind}/{key}/delete-impact": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Preview",
+        "operationId": "preview_api_v1_admin__kind___key__delete_impact_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/{kind}/{key}": {
+      "delete": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Remove",
+        "operationId": "remove_api_v1_admin__kind___key__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/archive/{kind}/{key}/restore": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Restore",
+        "operationId": "restore_api_v1_admin_archive__kind___key__restore_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rides/{rid}/slots": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Slots",
+        "operationId": "slots_api_v1_admin_rides__rid__slots_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rid"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/slots/{sid}": {
+      "patch": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Capacity",
+        "operationId": "capacity_api_v1_admin_slots__sid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Capacity"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
       "AdminTicketOut": {
         "properties": {
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "fast_pass_remaining": {
+            "type": "integer",
+            "title": "Fast Pass Remaining",
+            "default": 0
+          },
+          "auto_checked_out": {
+            "type": "boolean",
+            "title": "Auto Checked Out",
+            "default": false
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -2677,6 +5351,34 @@
       },
       "AdminUserOut": {
         "properties": {
+          "assigned_station_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GATE",
+                  "RIDE",
+                  "COUNTER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Station Type"
+          },
+          "assigned_ride_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Ride Id"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -2746,6 +5448,34 @@
       },
       "AdminUserPatch": {
         "properties": {
+          "assigned_station_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GATE",
+                  "RIDE",
+                  "COUNTER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Station Type"
+          },
+          "assigned_ride_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Ride Id"
+          },
           "role": {
             "anyOf": [
               {
@@ -2787,6 +5517,21 @@
         },
         "type": "object",
         "title": "AdminUserPatch"
+      },
+      "Approval": {
+        "properties": {
+          "external_tx_id": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "External Tx Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_tx_id"
+        ],
+        "title": "Approval"
       },
       "AuditLogOut": {
         "properties": {
@@ -2841,8 +5586,39 @@
         ],
         "title": "AuditLogOut"
       },
+      "BatchQrIn": {
+        "properties": {
+          "ticket_ids": {
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Ticket Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_ids"
+        ],
+        "title": "BatchQrIn"
+      },
       "BookingIn": {
         "properties": {
+          "party_size": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Party Size",
+            "default": 1
+          },
+          "use_vip_pass": {
+            "type": "boolean",
+            "title": "Use Vip Pass",
+            "default": false
+          },
           "slot_id": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -2857,6 +5633,21 @@
       },
       "BookingOut": {
         "properties": {
+          "party_size": {
+            "type": "integer",
+            "title": "Party Size",
+            "default": 1
+          },
+          "vip_pass_used": {
+            "type": "integer",
+            "title": "Vip Pass Used",
+            "default": 0
+          },
+          "is_priority": {
+            "type": "boolean",
+            "title": "Is Priority",
+            "default": false
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -2911,6 +5702,20 @@
         ],
         "title": "BookingOut"
       },
+      "Capacity": {
+        "properties": {
+          "capacity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Capacity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "capacity"
+        ],
+        "title": "Capacity"
+      },
       "ChangePasswordIn": {
         "properties": {
           "current_password": {
@@ -2932,6 +5737,258 @@
           "new_password"
         ],
         "title": "ChangePasswordIn"
+      },
+      "Channel": {
+        "properties": {
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BANK_VIETQR",
+                  "MOMO",
+                  "VNPAY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "bank_bin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Bin"
+          },
+          "account_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Number"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "transfer_prefix": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,10}$",
+            "title": "Transfer Prefix",
+            "default": "SPK"
+          },
+          "merchant_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merchant Code"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": false
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "default": false
+          },
+          "access_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          },
+          "hash_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Secret"
+          },
+          "webhook_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret"
+          }
+        },
+        "type": "object",
+        "title": "Channel"
+      },
+      "CreateEmployee": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Full Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[0-9]{9,15}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "ADMIN"
+            ],
+            "title": "Role"
+          },
+          "assigned_station_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GATE",
+                  "RIDE",
+                  "COUNTER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Station Type"
+          },
+          "assigned_ride_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Ride Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "full_name",
+          "role"
+        ],
+        "title": "CreateEmployee"
+      },
+      "Destination": {
+        "properties": {
+          "bank_bin": {
+            "type": "string",
+            "title": "Bank Bin"
+          },
+          "account_number": {
+            "type": "string",
+            "title": "Account Number"
+          },
+          "account_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Account Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bank_bin",
+          "account_number",
+          "account_name"
+        ],
+        "title": "Destination"
       },
       "ForgotPasswordIn": {
         "properties": {
@@ -2960,6 +6017,157 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "ImpactPreviewOut": {
+        "properties": {
+          "issued": {
+            "type": "integer",
+            "title": "Issued"
+          },
+          "booked": {
+            "type": "integer",
+            "title": "Booked"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "called": {
+            "type": "integer",
+            "title": "Called"
+          },
+          "holds": {
+            "type": "integer",
+            "title": "Holds"
+          },
+          "refund_amount": {
+            "type": "integer",
+            "title": "Refund Amount"
+          },
+          "vip_passes": {
+            "type": "integer",
+            "title": "Vip Passes"
+          },
+          "impact_token": {
+            "type": "string",
+            "title": "Impact Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issued",
+          "booked",
+          "waiting",
+          "called",
+          "holds",
+          "refund_amount",
+          "vip_passes",
+          "impact_token"
+        ],
+        "title": "ImpactPreviewOut"
+      },
+      "Intent": {
+        "properties": {
+          "channel_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Channel Id"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "WALLET_TOPUP",
+              "TICKET_ORDER"
+            ],
+            "title": "Purpose"
+          },
+          "linked_method_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Method Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTicketIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel_id",
+          "purpose"
+        ],
+        "title": "Intent"
+      },
+      "Link": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "BANK",
+              "MOMO"
+            ],
+            "title": "Provider"
+          },
+          "bank_bin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Bin"
+          },
+          "account_number": {
+            "type": "string",
+            "pattern": "^[0-9]{6,24}$",
+            "title": "Account Number"
+          },
+          "account_holder": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Holder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "account_number"
+        ],
+        "title": "Link"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -2983,6 +6191,34 @@
       },
       "MeOut": {
         "properties": {
+          "assigned_station_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GATE",
+                  "RIDE",
+                  "COUNTER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Station Type"
+          },
+          "assigned_ride_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Ride Id"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3048,17 +6284,303 @@
         ],
         "title": "MessageOut"
       },
-      "PurchaseTicketIn": {
+      "OTP": {
         "properties": {
-          "ticket_type_id": {
+          "otp": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Otp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "otp"
+        ],
+        "title": "OTP"
+      },
+      "OrderOut": {
+        "properties": {
+          "id": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
-            "title": "Ticket Type Id"
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
           },
           "visit_date": {
             "type": "string",
             "format": "date",
             "title": "Visit Date"
+          },
+          "total_amount": {
+            "type": "integer",
+            "title": "Total Amount"
+          },
+          "payment_method": {
+            "type": "string",
+            "title": "Payment Method"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_staff_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Staff Id"
+          },
+          "payment_intent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Intent Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "visit_date",
+          "total_amount",
+          "payment_method",
+          "created_at",
+          "created_by_staff_id",
+          "payment_intent_id"
+        ],
+        "title": "OrderOut"
+      },
+      "PaymentOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "qr_payload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Payload"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
+          },
+          "channel_id": {
+            "type": "integer",
+            "title": "Channel Id"
+          },
+          "linked_method_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Method Id"
+          },
+          "external_tx_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Tx Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated"
+          },
+          "simulation_enabled": {
+            "type": "boolean",
+            "title": "Simulation Enabled"
+          },
+          "otp_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference_code",
+          "user_id",
+          "purpose",
+          "amount",
+          "method",
+          "status",
+          "qr_payload",
+          "checkout_url",
+          "channel_id",
+          "linked_method_id",
+          "external_tx_id",
+          "expires_at",
+          "created_at",
+          "simulated",
+          "simulation_enabled",
+          "otp_expires_at"
+        ],
+        "title": "PaymentOut"
+      },
+      "PosOrderIn": {
+        "properties": {
+          "visit_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Visit Date"
+          },
+          "ticket_type_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Type Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PurchaseItemIn"
+                },
+                "type": "array",
+                "maxItems": 10,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "user_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "User Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_date",
+          "user_id"
+        ],
+        "title": "PosOrderIn"
+      },
+      "PosTopupIn": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 10000.0,
+            "title": "Amount"
+          },
+          "user_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "User Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "user_id"
+        ],
+        "title": "PosTopupIn"
+      },
+      "PurchaseItemIn": {
+        "properties": {
+          "ticket_type_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Ticket Type Id"
           },
           "quantity": {
             "type": "integer",
@@ -3070,8 +6592,62 @@
         "type": "object",
         "required": [
           "ticket_type_id",
-          "visit_date",
           "quantity"
+        ],
+        "title": "PurchaseItemIn"
+      },
+      "PurchaseTicketIn": {
+        "properties": {
+          "visit_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Visit Date"
+          },
+          "ticket_type_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Type Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PurchaseItemIn"
+                },
+                "type": "array",
+                "maxItems": 10,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_date"
         ],
         "title": "PurchaseTicketIn"
       },
@@ -3149,6 +6725,31 @@
       },
       "QueueEntryOut": {
         "properties": {
+          "price_paid": {
+            "type": "integer",
+            "title": "Price Paid",
+            "default": 0
+          },
+          "entry_mode": {
+            "type": "string",
+            "title": "Entry Mode",
+            "default": "QUEUE"
+          },
+          "party_size": {
+            "type": "integer",
+            "title": "Party Size",
+            "default": 1
+          },
+          "vip_pass_used": {
+            "type": "integer",
+            "title": "Vip Pass Used",
+            "default": 0
+          },
+          "is_priority": {
+            "type": "boolean",
+            "title": "Is Priority",
+            "default": false
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3220,6 +6821,18 @@
       },
       "QueueJoinIn": {
         "properties": {
+          "party_size": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Party Size",
+            "default": 1
+          },
+          "use_vip_pass": {
+            "type": "boolean",
+            "title": "Use Vip Pass",
+            "default": false
+          },
           "ride_id": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -3316,6 +6929,20 @@
       },
       "RideIn": {
         "properties": {
+          "booking_quota_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Booking Quota Percent",
+            "default": 50
+          },
+          "boarding_minutes": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Boarding Minutes",
+            "default": 2
+          },
           "name": {
             "type": "string",
             "maxLength": 120,
@@ -3397,8 +7024,55 @@
         ],
         "title": "RideIn"
       },
+      "RideOperationalOut": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/RideQueueOut"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/QueueEntryOut"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "bookings": {
+            "items": {
+              "$ref": "#/components/schemas/BookingOut"
+            },
+            "type": "array",
+            "title": "Bookings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "entries",
+          "bookings"
+        ],
+        "title": "RideOperationalOut"
+      },
       "RideOut": {
         "properties": {
+          "walk_up_available": {
+            "type": "boolean",
+            "title": "Walk Up Available",
+            "default": false
+          },
+          "booking_quota_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Booking Quota Percent",
+            "default": 50
+          },
+          "boarding_minutes": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Boarding Minutes",
+            "default": 2
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3481,6 +7155,36 @@
       },
       "RidePatch": {
         "properties": {
+          "cancel_and_refund": {
+            "type": "boolean",
+            "title": "Cancel And Refund",
+            "default": false
+          },
+          "impact_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Token"
+          },
+          "booking_quota_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Booking Quota Percent",
+            "default": 50
+          },
+          "boarding_minutes": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Boarding Minutes",
+            "default": 2
+          },
           "name": {
             "anyOf": [
               {
@@ -3642,6 +7346,7 @@
             "type": "string",
             "enum": [
               "CHECK_IN",
+              "TEMP_EXIT",
               "CHECK_OUT",
               "RIDE"
             ],
@@ -3719,6 +7424,28 @@
       },
       "ScheduleIn": {
         "properties": {
+          "cancel_and_refund": {
+            "type": "boolean",
+            "title": "Cancel And Refund",
+            "default": false
+          },
+          "impact_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Token"
+          },
+          "daily_capacity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Daily Capacity",
+            "default": 2000
+          },
           "open_time": {
             "type": "string",
             "format": "time",
@@ -3750,6 +7477,17 @@
       },
       "ScheduleOut": {
         "properties": {
+          "available": {
+            "type": "integer",
+            "title": "Available",
+            "default": 0
+          },
+          "daily_capacity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Daily Capacity",
+            "default": 2000
+          },
           "day": {
             "type": "string",
             "format": "date",
@@ -3792,9 +7530,40 @@
       "SlotGenerateIn": {
         "properties": {
           "day": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Day"
+          },
+          "from_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Day"
+          },
+          "to_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Day"
           },
           "start_time": {
             "type": "string",
@@ -3810,22 +7579,27 @@
             "type": "integer",
             "maximum": 240.0,
             "minimum": 10.0,
-            "title": "Interval Minutes"
+            "title": "Interval Minutes",
+            "default": 30
           },
           "capacity": {
-            "type": "integer",
-            "maximum": 1000.0,
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Capacity"
           }
         },
         "type": "object",
         "required": [
-          "day",
           "start_time",
-          "end_time",
-          "interval_minutes",
-          "capacity"
+          "end_time"
         ],
         "title": "SlotGenerateIn"
       },
@@ -3876,6 +7650,18 @@
       },
       "StatsOut": {
         "properties": {
+          "visitors_in_park_now": {
+            "type": "integer",
+            "title": "Visitors In Park Now"
+          },
+          "refunds_today": {
+            "type": "integer",
+            "title": "Refunds Today"
+          },
+          "net_revenue_today": {
+            "type": "integer",
+            "title": "Net Revenue Today"
+          },
           "users": {
             "type": "integer",
             "title": "Users"
@@ -3903,6 +7689,9 @@
         },
         "type": "object",
         "required": [
+          "visitors_in_park_now",
+          "refunds_today",
+          "net_revenue_today",
           "users",
           "visitors_today",
           "tickets_sold_today",
@@ -3914,6 +7703,27 @@
       },
       "TicketOut": {
         "properties": {
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "fast_pass_remaining": {
+            "type": "integer",
+            "title": "Fast Pass Remaining",
+            "default": 0
+          },
+          "auto_checked_out": {
+            "type": "boolean",
+            "title": "Auto Checked Out",
+            "default": false
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3985,6 +7795,39 @@
       },
       "TicketTypeIn": {
         "properties": {
+          "fast_pass_quota": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Fast Pass Quota",
+            "default": 0
+          },
+          "min_height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Height Cm"
+          },
+          "max_height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height Cm"
+          },
           "code": {
             "type": "string",
             "pattern": "^[A-Z0-9_]{2,32}$",
@@ -4024,6 +7867,39 @@
       },
       "TicketTypeOut": {
         "properties": {
+          "fast_pass_quota": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Fast Pass Quota",
+            "default": 0
+          },
+          "min_height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Height Cm"
+          },
+          "max_height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height Cm"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -4062,6 +7938,39 @@
       },
       "TicketTypePatch": {
         "properties": {
+          "fast_pass_quota": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Fast Pass Quota",
+            "default": 0
+          },
+          "min_height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Height Cm"
+          },
+          "max_height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height Cm"
+          },
           "name": {
             "anyOf": [
               {
@@ -4114,6 +8023,19 @@
         },
         "type": "object",
         "title": "TicketTypePatch"
+      },
+      "Toggle": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "Toggle"
       },
       "TokenOut": {
         "properties": {
@@ -4258,6 +8180,34 @@
       },
       "UserOut": {
         "properties": {
+          "assigned_station_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GATE",
+                  "RIDE",
+                  "COUNTER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Station Type"
+          },
+          "assigned_ride_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Ride Id"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -4334,6 +8284,44 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyOtpIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          },
+          "otp": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Otp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "otp"
+        ],
+        "title": "VerifyOtpIn"
+      },
+      "WalkUpIn": {
+        "properties": {
+          "party_size": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Party Size",
+            "default": 1
+          },
+          "use_vip_pass": {
+            "type": "boolean",
+            "title": "Use Vip Pass",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "WalkUpIn"
       },
       "WalletOut": {
         "properties": {

@@ -89,7 +89,6 @@ import vn.atbm.park.core.designsystem.formatVnd
 import vn.atbm.park.core.designsystem.theme.ParkTheme
 import vn.atbm.park.core.model.TransactionType
 import vn.atbm.park.core.model.WalletTransaction
-import java.util.UUID
 import javax.inject.Inject
 
 @Serializable data object WalletDestination
@@ -101,7 +100,6 @@ data class WalletUiState(
     val transactions: List<WalletTransaction> = emptyList(),
     val topupAmount: Long = TOPUP_PRESETS[1],
     val isLoading: Boolean = true,
-    val isToppingUp: Boolean = false,
     val error: String? = null,
     val message: String? = null,
 )
@@ -110,7 +108,6 @@ data class WalletUiState(
 internal class WalletViewModel @Inject constructor(private val repository: WalletRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(WalletUiState())
     val uiState: StateFlow<WalletUiState> = _uiState.asStateFlow()
-    private var topupKey = UUID.randomUUID().toString()
 
     init { refresh() }
 
@@ -128,23 +125,7 @@ internal class WalletViewModel @Inject constructor(private val repository: Walle
     }
 
     fun selectAmount(amount: Long) {
-        topupKey = UUID.randomUUID().toString()
         _uiState.update { it.copy(topupAmount = amount, error = null) }
-    }
-
-    fun topup() {
-        val amount = _uiState.value.topupAmount
-        _uiState.update { it.copy(isToppingUp = true, error = null) }
-        viewModelScope.launch {
-            repository.topup(amount, topupKey)
-                .onSuccess {
-                    topupKey = UUID.randomUUID().toString()
-                    _uiState.update { s -> s.copy(message = "Đã nạp ${formatVnd(amount)}") }
-                    refresh()
-                }
-                .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
-            _uiState.update { it.copy(isToppingUp = false) }
-        }
     }
 
     fun messageShown() = _uiState.update { it.copy(message = null) }
@@ -193,8 +174,11 @@ private fun LucianAnimatedMoney(
 @Composable
 internal fun WalletRoute(onBack: () -> Unit) {
     val vm: WalletViewModel = hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(vm) { vn.atbm.park.core.data.ParkEvents.events.collect { vm.refresh() } }
     val s by vm.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var payment by rememberSaveable { mutableStateOf(false) }
+    if(payment) PaymentFlow(s.topupAmount,close={payment=false},success={payment=false;vm.refresh()})
     var txFilter by rememberSaveable { mutableStateOf<TransactionType?>(null) }
 
     LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.messageShown() } }
@@ -299,10 +283,13 @@ internal fun WalletRoute(onBack: () -> Unit) {
                     }
 
                     Spacer(Modifier.height(2.dp))
+                    androidx.compose.material3.OutlinedTextField(value=if(s.topupAmount==0L)"" else s.topupAmount.toString(),
+                        onValueChange={vm.selectAmount(it.filter(Char::isDigit).take(8).toLongOrNull() ?: 0L)},
+                        label={Text("10.000 – 10.000.000 ₫")})
+                    androidx.compose.material3.TextButton(onClick={payment=true}){Text("Nguồn thanh toán liên kết")}
                     PrimaryButton(
                         text = "Nạp ${formatVnd(s.topupAmount)} vào ví",
-                        onClick = vm::topup,
-                        loading = s.isToppingUp,
+                        onClick = {payment=true}, enabled=s.topupAmount in 10000L..10000000L,
                         leadingIcon = Icons.Filled.AddCard,
                     )
                 }

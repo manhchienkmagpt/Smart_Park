@@ -11,20 +11,13 @@ data class RegisterRequest(
     val phone: String? = null,
 )
 
-@Serializable
-data class LoginRequest(val email: String, val password: String)
+@Serializable data class LoginRequest(val email: String, val password: String)
 
-@Serializable
-data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
+@Serializable data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
 
-@Serializable
-data class ForgotPasswordRequest(val email: String)
+@Serializable data class ForgotPasswordRequest(val email: String)
 
-@Serializable
-data class VerifyOtpRequest(
-    val email: String,
-    val otp: String,
-)
+@Serializable data class VerifyOtpRequest(val email: String, val otp: String)
 
 @Serializable
 data class ResetPasswordRequest(
@@ -56,6 +49,8 @@ data class UserDto(
     val permissions: List<String> = emptyList(),
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("locked_until") val lockedUntil: String? = null,
+    @SerialName("assigned_station_type") val assignedStationType: String? = null,
+    @SerialName("assigned_ride_id") val assignedRideId: Long? = null,
 )
 
 @Serializable
@@ -66,11 +61,8 @@ data class TokenResponse(
     val user: UserDto,
 )
 
-@Serializable
-data class MessageResponse(val message: String)
+@Serializable data class MessageResponse(val message: String)
 
-@Serializable
-data class ErrorEnvelope(val error: ErrorBody)
+@Serializable data class ErrorEnvelope(val error: ErrorBody)
 
-@Serializable
-data class ErrorBody(val code: String, val message: String)
+@Serializable data class ErrorBody(val code: String, val message: String)

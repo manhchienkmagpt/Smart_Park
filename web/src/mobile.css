@@ -1,0 +1,655 @@
+html[data-park] {
+  --paper: white;
+  --ink: #11172d;
+  --muted: #475569;
+  --accent: #0369a1;
+  --cyan: #02aed4;
+  --tint: #e0f2fe;
+  --field: #edf5fa;
+  --border: #dfecf4;
+  --edge: #cbdce8;
+  background: #f4fafd;
+  color: var(--ink);
+}
+html[data-park="dark"] {
+  color-scheme: dark;
+  --paper: #11172d;
+  --ink: #f8fafc;
+  --muted: #cbd5e1;
+  --accent: #38bdf8;
+  --cyan: #22d3ee;
+  --tint: #1b3652;
+  --field: #1b2440;
+  --border: #233054;
+  --edge: #384973;
+  background: #090d1a;
+}
+.phone {
+  max-width: 540px;
+  margin: auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px
+    calc(104px + env(safe-area-inset-bottom));
+  font:
+    14px/1.5 Roboto,
+    -apple-system,
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  --pine: var(--ink, #11172d);
+}
+.phone .brand,
+.phone footer,
+.phone .row,
+.phone .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.phone .brand {
+  font-weight: 800;
+  font-size: 20px;
+  min-height: 44px;
+  margin-bottom: 17px;
+}
+.phone .brand p {
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.phone .wordmark {
+  justify-content: flex-start;
+  gap: 5px;
+  font-size: 19px;
+  letter-spacing: -0.35px;
+}
+.phone .wordmark span {
+  color: var(--cyan);
+}
+.phone .pin {
+  width: 30px;
+  height: 30px;
+}
+[data-park="dark"] .phone .pin,
+.parkHero .pin {
+  filter: brightness(0) invert(1);
+}
+.phone .sky {
+  justify-content: flex-start;
+  background:
+    radial-gradient(ellipse at 77% 96%, white 0 23%, transparent 25%),
+    radial-gradient(circle at 95% 82%, #fff 0 22%, transparent 24%),
+    linear-gradient(#54b8f7, #bdeaff);
+  width: 76px;
+  min-height: 34px;
+  height: 34px;
+  border-radius: 30px;
+  padding: 4px;
+  border: none;
+  margin: 0;
+  box-shadow: inset 0 1px 4px #102e5740;
+}
+.phone .sky svg {
+  background: radial-gradient(circle at 40% 35%, #ffe28c, #ffb700 80%);
+  fill: transparent;
+  color: transparent;
+  box-shadow: 0 1px 6px #fff;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+}
+.phone .sky[aria-checked="true"] {
+  background:
+    radial-gradient(circle at 18% 42%, white 1px, transparent 2px),
+    radial-gradient(circle at 39% 72%, white 1px, transparent 2px),
+    linear-gradient(130deg, #101944, #405b95);
+  justify-content: flex-end;
+}
+.phone .sky[aria-checked="true"] svg {
+  background: #eef7ff;
+  fill: #96bbd6;
+  color: #96bbd6;
+  padding: 3px;
+}
+.phone section,
+.phone .snap,
+.phone .zones button,
+.phone .quick button {
+  background: var(--paper, white);
+  color: var(--ink);
+  margin: 14px 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 4px 12px #11172d08;
+}
+.phone h1 {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 30px;
+  letter-spacing: -0.3px;
+}
+.phone h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 25px;
+  margin: 0 0 9px;
+}
+.phone p {
+  color: var(--muted);
+  line-height: 21px;
+}
+.phone small {
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-size: 11px;
+}
+.phone label {
+  font-size: 14px;
+}
+.phone input,
+.phone select,
+.phone button {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--edge);
+  border-radius: 14px;
+  min-height: 46px;
+}
+.phone input,
+.phone select {
+  font-size: 16px;
+  background: var(--field);
+  min-height: 52px;
+  padding: 12px;
+}
+.phone input:not([type="checkbox"]),
+.phone select,
+.phone video {
+  width: 100%;
+}
+.phone input.qty {
+  width: 78px;
+}
+.phone input[type="checkbox"] {
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.phone .line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.phone button {
+  color: var(--accent);
+  white-space: normal;
+  margin: 8px 0;
+  transition: transform 0.15s;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.phone button:active {
+  transform: scale(0.97);
+}
+.phone button.primary,
+.phone section > button,
+.phone button.register {
+  width: 100%;
+  min-height: 52px;
+}
+.phone button.primary {
+  background: var(--accent);
+  color: var(--paper);
+  border: 0;
+}
+.phone .textBtn {
+  border: none;
+  background: none;
+  margin: 0;
+  padding: 6px;
+}
+.phone .signIn {
+  padding: 28px 24px;
+  border-radius: 28px;
+  box-shadow: 0 5px 15px #0c325219;
+  margin-bottom: 16px;
+}
+.phone .badgeMark {
+  width: 56px;
+  padding: 7px;
+  background: white;
+  border: 1.5px solid #02aed459;
+  box-shadow: 0 3px 8px #11172d19;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+.phone .signIn h1 {
+  margin-bottom: 4px;
+}
+.phone .signIn form {
+  margin-top: 22px;
+}
+.phone .signIn label {
+  margin-top: 14px;
+  gap: 7px;
+}
+.phone .signIn input:focus {
+  outline: 2px solid var(--accent);
+}
+.phone .reveal {
+  position: relative;
+}
+.phone .reveal input {
+  padding-right: 48px;
+}
+.phone .reveal button {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  width: 42px;
+}
+.phone .forgot {
+  margin-left: auto;
+  font-size: 13px;
+}
+.phone button.register {
+  margin: 0;
+  background: transparent;
+  border-radius: 16px;
+}
+.phone .landing {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.phone .parkHero,
+.phone .payHero {
+  background:
+    linear-gradient(#0b132bcc, #092c4cb3, #0b132bf2),
+    url(/app/park/img_park_hero.jpg) center/cover;
+  color: white;
+  padding: 22px;
+  display: grid;
+  gap: 12px;
+  border-radius: 28px;
+  box-shadow: 0 5px 12px #11172d29;
+  animation: parkEnter 0.52s ease-out;
+}
+@keyframes parkEnter {
+  from {
+    opacity: 0.35;
+    transform: translateY(24px);
+  }
+}
+.phone .parkHero p,
+.phone .payHero p {
+  color: #ffffffdc;
+}
+.phone .parkHero > b {
+  margin-top: 4px;
+  color: #38bdf8;
+}
+.phone .parkHero h1,
+.phone .payHero h1 {
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.5px;
+}
+.phone .hours {
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 50px;
+  background: #ffffff29;
+  border: 1px solid #ffffff40;
+}
+.phone .hours i {
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+}
+.phone .heroActions {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+.phone .heroActions button {
+  border-radius: 40px;
+  background: transparent;
+  border-color: #ffffff77;
+  color: white;
+  min-height: 48px;
+  margin: 0;
+  padding: 7px;
+}
+.phone .heroActions button:first-child {
+  background: #02aed4;
+  border-color: transparent;
+  font-weight: 800;
+}
+.phone .glass {
+  border-radius: 16px;
+  background: #ffffff1f;
+  border: 1px solid #ffffff30;
+  padding: 12px 14px;
+  color: #ffffffc4;
+  font-size: 11px;
+}
+.phone .glass strong {
+  display: block;
+  color: white;
+  font-size: 14px;
+}
+.phone .glass div + div {
+  text-align: right;
+}
+.phone .payHero {
+  background: linear-gradient(125deg, #11172d, #075985, #0891b2);
+  margin-top: 14px;
+}
+.phone .payHero button {
+  background: white;
+  color: #0369a1;
+}
+.phone .chips,
+.phone .rail,
+.phone .quick {
+  display: flex;
+  gap: 12px;
+  overflow: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.phone .chips {
+  gap: 6px;
+  margin: 8px 0;
+}
+.phone .chips button {
+  flex: none;
+  font-size: 12px;
+  padding: 8px 10px;
+  min-height: 36px;
+  border-radius: 10px;
+}
+.phone .chips [aria-pressed="true"] {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--ink);
+}
+.phone .quick button {
+  flex: 0 0 clamp(69px, calc((100% - 36px) / 4), 86px);
+  flex-direction: column;
+  margin: 0;
+  padding: 12px 5px;
+  border-radius: 18px;
+  gap: 6px;
+  font-size: 12px;
+  scroll-snap-align: start;
+}
+.phone .quick svg,
+.phone .zones svg {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #e0f2fe;
+  color: #0369a1;
+  padding: 11px;
+}
+.phone .quick button:nth-child(even) svg,
+.phone .zones button:nth-child(3) svg {
+  background: #d1fae5;
+  color: #047857;
+}
+.phone .quick button:nth-child(3) svg,
+.phone .zones button:nth-child(4) svg {
+  background: #ffedd5;
+  color: #c2410c;
+}
+.phone .zones button:first-child svg {
+  background: #ffe4e6;
+  color: #be123c;
+}
+.phone .landing .row h2 {
+  margin: 0;
+}
+.phone .landing .row button {
+  min-height: 34px;
+  padding: 4px 7px;
+  margin: 0;
+}
+.phone .snap,
+.phone .rideCard {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+}
+.phone .snap {
+  flex: none;
+  width: min(86%, 330px);
+  scroll-snap-align: start;
+}
+.phone .ridePhoto {
+  position: relative;
+  margin: -18px -18px 14px;
+  aspect-ratio: 1.96;
+  overflow: hidden;
+}
+.phone .ridePhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.phone .ridePhoto span,
+.phone .ridePhoto b {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: #ffffffed;
+  color: #036354;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.phone .ridePhoto b {
+  left: auto;
+  right: 12px;
+  background: #11172ddd;
+  color: white;
+}
+.phone .snap strong {
+  display: block;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.phone .snap > span {
+  font-size: 12px;
+  color: var(--accent);
+}
+.phone .snap p,
+.phone .zones p {
+  margin-top: 6px;
+  font-weight: 400;
+}
+.phone .zones {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.phone .zones button {
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  margin: 0;
+  padding: 14px;
+  gap: 6px;
+}
+.phone .zones small {
+  color: var(--accent);
+}
+.phone .ticketCard {
+  border-left: 5px solid var(--cyan);
+}
+.phone .empty {
+  text-align: center;
+  color: var(--ink);
+}
+.phone .empty svg {
+  margin: 10px auto;
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+}
+.phone footer {
+  position: fixed;
+  z-index: 4;
+  max-width: 540px;
+  margin: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--paper);
+  box-shadow: 0 -3px 18px #11172d0c;
+  justify-content: space-around;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  gap: 0;
+}
+.phone footer button {
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  padding: 4px 0;
+  border: none;
+  color: var(--muted);
+  margin: 0;
+}
+.phone footer span {
+  padding: 5px 15px;
+  border-radius: 22px;
+}
+.phone footer [aria-current="true"] {
+  color: var(--ink);
+}
+.phone footer [aria-current="true"] span {
+  background: var(--tint);
+  color: var(--accent);
+}
+.phone .code {
+  text-align: center;
+}
+.phone canvas {
+  margin: auto;
+  max-width: 100%;
+  height: auto !important;
+}
+.phone a {
+  color: var(--accent, #0369a1);
+  text-decoration: underline;
+}
+.phone [role="status"] {
+  position: sticky;
+  top: 6px;
+  right: auto;
+  bottom: auto;
+  background: #11172d;
+  color: white;
+  padding: 12px;
+  border-radius: 14px;
+  z-index: 3;
+}
+@media (max-width: 365px) {
+  .phone .parkHero {
+    padding: 16px;
+  }
+  .phone .parkHero h1 {
+    font-size: 26px;
+    line-height: 31px;
+  }
+  .phone .brand p {
+    max-width: 173px;
+  }
+  .phone .hours {
+    font-size: 10px;
+    padding: 5px 7px;
+  }
+  .phone .landing .row {
+    gap: 5px;
+  }
+  .phone .landing h2 {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone * {
+    animation: none;
+    transition: none;
+  }
+}
+
+.phone .row {
+  margin: 0;
+}
+.phone .signIn input {
+  border: 1px solid transparent;
+}
+html[data-park="light"] .phone .signIn input {
+  background: #f2f7fb;
+}
+.phone .signIn label,
+.phone .reveal button {
+  color: var(--muted);
+  font-size: 12px;
+}
+.phone .signIn .primary {
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+.phone .signIn .primary:disabled {
+  background: color-mix(in srgb, var(--ink) 14%, var(--paper));
+  color: var(--muted);
+  opacity: 0.78;
+  cursor: default;
+}
+.phone .signIn .forgot {
+  margin-top: 14px;
+}
+.phone .reveal input {
+  font-size: 16px;
+}
+.phone:has(.signIn) {
+  padding-inline: 20px;
+}
+.phone .landing .row {
+  margin: 0;
+}
+.phone .landing .row + h2 {
+  margin-top: 14px;
+}
+.phone .ticketCard .row {
+  margin-top: 14px;
+}
+.phone .ticketCard .row label {
+  margin: 0;
+}
+.phone .ticketCard .row button {
+  min-height: 40px;
+  font-size: 13px;
+}
+.phone .quick button {
+  white-space: nowrap;
+}
+@media (max-width: 365px) {
+  .phone .quick {
+    gap: 6px;
+  }
+  .phone .quick button {
+    flex-basis: calc((100% - 18px) / 4);
+    font-size: 11px;
+  }
+}

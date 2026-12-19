@@ -18,33 +18,58 @@ async def lock_wallet(db: AsyncSession, user_id: int) -> Wallet:
     return wallet
 
 
-async def _apply(db: AsyncSession, user_id: int, tx_type: str, amount: int, description: str,
-                 ref_type: str | None, ref_id: str | None) -> WalletTransaction:
+async def _apply(
+    db: AsyncSession,
+    user_id: int,
+    tx_type: str,
+    amount: int,
+    description: str,
+    ref_type: str | None,
+    ref_id: str | None,
+) -> WalletTransaction:
     wallet = await lock_wallet(db, user_id)
     new_balance = wallet.balance + amount
     if new_balance < 0:
         raise AppError(409, "INSUFFICIENT_FUNDS", "Số dư ví không đủ, vui lòng nạp thêm")
-    if new_balance > MAX_BALANCE:
+    if tx_type == "TOPUP" and new_balance > MAX_BALANCE:
         raise AppError(409, "BALANCE_LIMIT", "Vượt hạn mức số dư tối đa 100.000.000đ")
     wallet.balance = new_balance
     tx = WalletTransaction(
-        user_id=user_id, type=tx_type, amount=amount, balance_after=new_balance,
-        description=description, reference_type=ref_type, reference_id=ref_id,
+        user_id=user_id,
+        type=tx_type,
+        amount=amount,
+        balance_after=new_balance,
+        description=description,
+        reference_type=ref_type,
+        reference_id=ref_id,
     )
     db.add(tx)
     await db.flush()
     return tx
 
 
-async def debit(db: AsyncSession, user_id: int, amount: int, description: str,
-                ref_type: str | None = None, ref_id: str | None = None) -> WalletTransaction:
+async def debit(
+    db: AsyncSession,
+    user_id: int,
+    amount: int,
+    description: str,
+    ref_type: str | None = None,
+    ref_id: str | None = None,
+) -> WalletTransaction:
     if amount <= 0:
         raise ValueError("debit amount must be positive")
     return await _apply(db, user_id, "PAYMENT", -amount, description, ref_type, ref_id)
 
 
-async def credit(db: AsyncSession, user_id: int, amount: int, tx_type: str, description: str,
-                 ref_type: str | None = None, ref_id: str | None = None) -> WalletTransaction:
+async def credit(
+    db: AsyncSession,
+    user_id: int,
+    amount: int,
+    tx_type: str,
+    description: str,
+    ref_type: str | None = None,
+    ref_id: str | None = None,
+) -> WalletTransaction:
     if amount <= 0 or tx_type not in ("TOPUP", "REFUND"):
         raise ValueError("invalid credit")
     return await _apply(db, user_id, tx_type, amount, description, ref_type, ref_id)
@@ -60,6 +85,7 @@ async def list_transactions(db: AsyncSession, user_id: int, limit: int, offset: 
         select(WalletTransaction)
         .where(WalletTransaction.user_id == user_id)
         .order_by(WalletTransaction.created_at.desc(), WalletTransaction.id.desc())
-        .limit(limit).offset(offset)
+        .limit(limit)
+        .offset(offset)
     )
     return (await db.execute(stmt)).scalars().all()

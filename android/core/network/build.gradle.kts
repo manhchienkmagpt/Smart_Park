@@ -9,7 +9,9 @@ plugins {
 val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
-val baseUrl: String = localProps.getProperty("park.baseUrl")
+val baseUrl: String = if (providers.gradleProperty("parkDemo").orNull == "true")
+    "https://10.0.2.2:18443/"
+else localProps.getProperty("park.baseUrl")
     ?: providers.gradleProperty("park.baseUrl").get()
 
 android {

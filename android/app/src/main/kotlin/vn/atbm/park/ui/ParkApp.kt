@@ -85,6 +85,19 @@ fun ParkApp(viewModel: AppViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
     val showMessage: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
 
+    androidx.compose.runtime.LaunchedEffect(session) {
+        if (session is SessionState.SignedIn) viewModel.client.events().collect { kind ->
+            vn.atbm.park.core.data.ParkEvents.publish(kind)
+            when(kind){
+                "QUEUE_CALLED" -> showMessage("Đã tới lượt! Mở QR trong Lượt chơi của tôi.")
+                "QUEUE_EXPIRED" -> showMessage("Lượt chơi đã hết hạn")
+                "TICKET_SCANNED" -> showMessage("Đã cập nhật vé tại cổng")
+                "PAYMENT_SUCCEEDED" -> showMessage("Thanh toán thành công")
+                "PAYMENT_REVIEW" -> showMessage("Thanh toán đang được đối soát")
+                "BOOKING_SCANNED" -> showMessage("Đã xác nhận lượt chơi")
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         when (val s = session) {
             SessionState.Loading -> LoadingBox()
@@ -131,22 +144,10 @@ private fun bottomTabsFor(user: User): List<BottomTabItem> = buildList {
     add(BottomTabItem("Trang chủ", Icons.Filled.Home, Icons.Outlined.Home, HomeDestination, HomeDestination::class))
     when (user.role) {
         Role.ADMIN -> {
-            if (user.can(Permissions.USER_MANAGE)) {
-                add(
-                    BottomTabItem(
-                        "Quản lý",
-                        Icons.Filled.AdminPanelSettings,
-                        Icons.Outlined.AdminPanelSettings,
-                        AdminDestination,
-                        AdminDestination::class,
-                    ),
-                )
-            }
-            add(BottomTabItem("Trò chơi", Icons.Filled.Attractions, Icons.Outlined.Attractions, RidesDestination, RidesDestination::class))
             if (user.can(Permissions.SCAN_GATE)) {
                 add(
                     BottomTabItem(
-                        "Soát vé",
+                        "Quét QR",
                         Icons.Filled.QrCodeScanner,
                         Icons.Outlined.QrCodeScanner,
                         ScannerDestination,
@@ -159,7 +160,7 @@ private fun bottomTabsFor(user: User): List<BottomTabItem> = buildList {
             if (user.can(Permissions.SCAN_GATE)) {
                 add(
                     BottomTabItem(
-                        "Soát vé",
+                        "Quét QR",
                         Icons.Filled.QrCodeScanner,
                         Icons.Outlined.QrCodeScanner,
                         ScannerDestination,
@@ -170,11 +171,11 @@ private fun bottomTabsFor(user: User): List<BottomTabItem> = buildList {
             if (user.can(Permissions.QUEUE_MANAGE)) {
                 add(
                     BottomTabItem(
-                        "Hàng chờ",
+                        "Vận hành",
                         Icons.Filled.People,
                         Icons.Outlined.People,
-                        QueueControlDestination,
-                        QueueControlDestination::class,
+                        ScannerDestination,
+                        ScannerDestination::class,
                     ),
                 )
             }
@@ -185,7 +186,7 @@ private fun bottomTabsFor(user: User): List<BottomTabItem> = buildList {
             if (user.can(Permissions.TICKET_PURCHASE)) {
                 add(
                     BottomTabItem(
-                        "Vé",
+                        "Vé của tôi",
                         Icons.Filled.ConfirmationNumber,
                         Icons.Outlined.ConfirmationNumber,
                         TicketsDestination,
@@ -242,12 +243,20 @@ private fun MainNavHost(user: User, warning: String?, onMessage: (String) -> Uni
                     else navController.navigate(target)
                 }
             }
+            if (user.role == Role.VISITOR) {
+                composable<MapDestination> {
+                    ParkMapScreen(
+                        onBack = { navController.popBackStack() },
+                        onRide = { navController.navigate(vn.atbm.park.feature.rides.RideDetailDestination(it)) }
+                    )
+                }
+            }
             profileScreen(onBack = navController::popBackStack)
-            ticketsGraph(navController, onMessage)
-            ridesGraph(navController)
-            walletScreen(navController)
+            if(user.role == Role.VISITOR) ticketsGraph(navController, onMessage)
+            ridesGraph(navController,user.role==Role.VISITOR)
+            if(user.role == Role.VISITOR) walletScreen(navController)
             staffGraph(navController)
-            adminGraph(navController)
+
         }
 
         AnimatedVisibility(visible = activeTabIndex >= 0) {

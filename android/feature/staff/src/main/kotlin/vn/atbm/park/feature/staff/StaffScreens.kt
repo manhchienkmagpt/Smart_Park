@@ -4,6 +4,7 @@
  */
 package vn.atbm.park.feature.staff
 
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,12 +125,13 @@ internal fun ScannerRoute(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ScanAction.entries.forEachIndexed { i, action ->
+            val actions=ScanAction.entries.filter{it!=ScanAction.RIDE || vm.user?.role==vn.atbm.park.core.model.Role.ADMIN}
+            if(vm.assigned==null)SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                actions.forEachIndexed { i, action ->
                     SegmentedButton(
                         selected = s.action == action,
                         onClick = { vm.selectAction(action) },
-                        shape = SegmentedButtonDefaults.itemShape(i, ScanAction.entries.size),
+                        shape = SegmentedButtonDefaults.itemShape(i, actions.size),
                     ) { Text(action.label) }
                 }
             }
@@ -137,7 +139,11 @@ internal fun ScannerRoute(onBack: () -> Unit) {
             if (s.needsRide) {
                 SectionCard {
                     Text("Trò chơi đang phụ trách", style = MaterialTheme.typography.titleSmall)
-                    RidePicker(s.rides, s.selectedRideId, vm::selectRide)
+                    if(vm.assigned==null) RidePicker(s.rides, s.selectedRideId, vm::selectRide)
+                    s.selectedRideId?.let { id ->
+                        Text(s.rides.firstOrNull{it.id==id}?.name.orEmpty())
+                        RideBoard(vm,id)
+                    }
                 }
             }
 
@@ -287,10 +293,20 @@ internal fun ScanResultCard(result: ScanResult, modifier: Modifier = Modifier) {
                             Text("Khách tham quan: $it", style = MaterialTheme.typography.titleSmall, color = palette.content)
                         }
                     }
-                    result.detail.forEach { (k, v) ->
+                    result.detail["groups"]?.let { raw ->
+                        val groups=org.json.JSONArray(raw)
+                        repeat(groups.length()){index->
+                            val group=groups.getJSONObject(index)
+                            Text(group.getString("name")+" × "+group.getInt("count"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleMedium)
+                            if(!group.isNull("min_height_cm"))Text("Chiều cao ≥ "+group.getInt("min_height_cm")+" cm"+if(group.isNull("max_height_cm"))"" else " • ≤ "+group.getInt("max_height_cm")+" cm",color=MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    val labels=mapOf("party_size" to "Số khách","ride" to "Trò chơi","is_priority" to "Ưu tiên","ticket_id" to "Mã vé","visit_date" to "Ngày tham quan","queue_entry_id" to "Mã lượt","booking_id" to "Mã đặt lịch")
+                    result.detail["min_height_cm"]?.takeUnless{it=="null"}?.let{Text("Yêu cầu chiều cao ≥ $it cm",color=MaterialTheme.colorScheme.error)}
+                    result.detail.filterKeys{it in labels}.forEach { (k, v) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(k, style = MaterialTheme.typography.bodySmall, color = palette.content.copy(alpha = 0.85f))
-                            Text(v, style = MaterialTheme.typography.labelMedium, color = palette.content)
+                            Text(labels[k].orEmpty(), style = MaterialTheme.typography.bodySmall, color = palette.content.copy(alpha = 0.85f))
+                            Text(when(v){"true"->"Có";"false"->"Không";else->v}, style = MaterialTheme.typography.labelMedium, color = palette.content)
                         }
                     }
                 }
@@ -422,4 +438,30 @@ internal fun QueueControlRoute(onBack: () -> Unit) {
 fun NavGraphBuilder.staffGraph(navController: NavController) {
     composable<ScannerDestination> { ScannerRoute(onBack = navController::popBackStack) }
     composable<QueueControlDestination> { QueueControlRoute(onBack = navController::popBackStack) }
+}
+
+@Composable
+private fun RideBoard(vm:ScannerViewModel,id:Long){
+    var board by remember(id){mutableStateOf<vn.atbm.park.core.network.dto.BoardDto?>(null)}
+    var error by remember(id){mutableStateOf("")}
+    var calling by remember(id){mutableStateOf(false)}
+    val scope=androidx.compose.runtime.rememberCoroutineScope()
+    suspend fun refresh(){
+        runCatching{vm.api.board(id)}.onSuccess{board=it;error=""}.onFailure{error="Không tải được bảng vận hành"}
+    }
+    LaunchedEffect(id){refresh();vn.atbm.park.core.data.ParkEvents.events.collect { refresh() }}
+    board?.let { b ->
+        val vip=b.entries.filter{it.status=="WAITING"&&it.isPriority}.sumOf{it.partySize}
+        Text("VIP $vip • Thường ${b.summary.waitingCount-vip} • Đã gọi ${b.summary.calledCount}")
+        androidx.compose.material3.Button(onClick={
+            calling=true
+            scope.launch {
+                runCatching{vm.api.callNext(id)}.onSuccess{refresh()}.onFailure{error="Chưa thể gọi lượt"}
+                calling=false
+            }
+        },enabled=!calling){Text("Mời lượt tiếp theo")}
+        b.entries.filter{it.status=="CALLED"}.forEach {Text("Đã gọi #${it.id} • ${it.sampleCode.orEmpty()} ${it.partySize} khách")}
+        b.bookings.take(5).forEach{Text("Lịch #${it.id} • "+java.time.OffsetDateTime.parse(it.startAt).atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalTime()+" • ${it.partySize} khách")}
+    }
+    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
 }

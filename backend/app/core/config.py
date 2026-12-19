@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 1025
     MAIL_FROM: str = "no-reply@park.local"
 
+    ALLOW_LEGACY_MOCK_TOPUP: bool = False
+    PAYMENT_SIMULATION: bool = False
+    PAYMENT_ENCRYPTION_KEY: str = ""
+    PAYMENT_PUBLIC_URL: str = ""
     ENABLE_DOCS: bool = True
 
 

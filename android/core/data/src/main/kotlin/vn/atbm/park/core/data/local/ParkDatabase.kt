@@ -36,6 +36,8 @@ internal data class TicketEntity(
     val pricePaid: Long,
     val checkedInAt: String?,
     val checkedOutAt: String?,
+    val orderId: Long? = null,
+    val fastPassRemaining: Int = 0,
 )
 
 @Dao
@@ -74,7 +76,7 @@ internal abstract class TicketDao {
     }
 }
 
-@Database(entities = [RideEntity::class, TicketEntity::class], version = 1, exportSchema = true)
+@Database(entities = [RideEntity::class, TicketEntity::class], version = 2, exportSchema = true)
 internal abstract class ParkDatabase : RoomDatabase() {
     abstract fun rideDao(): RideDao
     abstract fun ticketDao(): TicketDao

@@ -49,6 +49,7 @@ def main() -> None:
     sans += [s.strip() for s in args.sans.split(",") if s.strip()]
     values = {
         "POSTGRES_PASSWORD": secrets.token_hex(24),
+        "PAYMENT_ENCRYPTION_KEY":secrets.token_hex(32),
         "JWT_SECRET": secrets.token_urlsafe(48),
         "OTP_PEPPER": secrets.token_urlsafe(48),
         "SEED_ADMIN_PASSWORD": _password(),

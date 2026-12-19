@@ -165,6 +165,7 @@ internal class HomeViewModel @Inject constructor(
     private val rideRepository: RideRepository,
     private val ticketRepository: TicketRepository,
     private val walletRepository: WalletRepository,
+    private val session:vn.atbm.park.core.data.SessionRepository,
 ) : ViewModel() {
     private val extras = MutableStateFlow(HomeLandingExtras())
 
@@ -188,11 +189,12 @@ internal class HomeViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
+            val current=(session.state.value as? vn.atbm.park.core.data.SessionState.SignedIn)?.user
             val ridesDef = async { rideRepository.refreshRides() }
-            val ticketsDef = async { ticketRepository.refreshTickets() }
+            val ticketsDef = async { if(current?.role==Role.VISITOR) ticketRepository.refreshTickets() }
             val schedDef = async { ticketRepository.schedule() }
             val typesDef = async { ticketRepository.ticketTypes() }
-            val balDef = async { walletRepository.balance() }
+            val balDef = async { if(current?.role==Role.VISITOR) walletRepository.balance() else null }
 
             ridesDef.await()
             ticketsDef.await()
@@ -200,7 +202,7 @@ internal class HomeViewModel @Inject constructor(
                 HomeLandingExtras(
                     schedule = schedDef.await().getOrNull() ?: it.schedule,
                     ticketTypes = typesDef.await().getOrNull()?.filter { t -> t.isActive } ?: it.ticketTypes,
-                    walletBalance = balDef.await().getOrNull() ?: it.walletBalance,
+                    walletBalance = balDef.await()?.getOrNull() ?: it.walletBalance,
                 )
             }
         }
@@ -224,14 +226,12 @@ private fun quickActionsFor(user: User): List<QuickActionItem> = buildList {
         add(QuickActionItem("Ví Smart", Icons.Filled.AccountBalanceWallet, ChipTone.Success, WalletDestination))
     }
     if (user.can(Permissions.SCAN_GATE)) {
-        add(QuickActionItem("Soát vé", Icons.Filled.QrCodeScanner, ChipTone.Info, ScannerDestination))
+        add(QuickActionItem("Quét QR", Icons.Filled.QrCodeScanner, ChipTone.Info, ScannerDestination))
     }
     if (user.can(Permissions.QUEUE_MANAGE)) {
-        add(QuickActionItem("Điều phối", Icons.Filled.People, ChipTone.Warning, QueueControlDestination))
+        add(QuickActionItem("Điều phối", Icons.Filled.People, ChipTone.Warning, ScannerDestination))
     }
-    if (user.can(Permissions.USER_MANAGE)) {
-        add(QuickActionItem("Quản lý", Icons.Filled.AdminPanelSettings, ChipTone.Danger, AdminDestination))
-    }
+
 }
 
 @Composable
@@ -240,7 +240,16 @@ internal fun HomeScreen(
     warning: String?,
     onNavigate: (Any) -> Unit,
 ) {
+    if (user.role==Role.ADMIN || user.assignedStationType=="COUNTER" || user.role==Role.STAFF && user.assignedStationType==null) {
+        Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
+            Text("Smart Park",style=MaterialTheme.typography.headlineMedium)
+            Text(if(user.role==Role.STAFF && user.assignedStationType==null) "Liên hệ quản trị viên để nhận chốt trực." else "Đăng nhập Web Portal để vận hành: "+vn.atbm.park.core.network.BuildConfig.BASE_URL)
+            if(user.role==Role.ADMIN) androidx.compose.material3.Button(onClick={onNavigate(ScannerDestination)}){Text("Mở máy soát vé nhanh")}
+        }
+        return
+    }
     val vm: HomeViewModel = hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(vm) { vn.atbm.park.core.data.ParkEvents.events.collect { vm.refresh() } }
     val s by vm.state.collectAsStateWithLifecycle()
 
     val today = parkToday()
@@ -368,7 +377,7 @@ private fun LandingHeroSection(
     val statusText = when {
         schedule?.isClosed == true -> "Hôm nay tạm nghỉ bảo trì"
         schedule != null -> "Đang mở cửa • ${schedule.openTime} – ${schedule.closeTime}"
-        else -> "Mở cửa hằng ngày • 08:00 – 21:00"
+        else -> "Mở cửa hằng ngày • 08:00 – 22:00"
     }
     val isOpen = schedule?.isClosed != true
 
@@ -472,13 +481,13 @@ private fun LandingHeroSection(
                         Text(primaryCta.first, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     }
                     OutlinedButton(
-                        onClick = { onNavigate(RidesDestination) },
+                        onClick = { onNavigate(if (user.role == Role.VISITOR) MapDestination else RidesDestination) },
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                         shape = RoundedCornerShape(999.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
-                        Text("Xem trò chơi", fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(if (user.role == Role.VISITOR) "Bản đồ" else "Xem trò chơi", fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
 
@@ -795,6 +804,7 @@ private fun ParkZonesSection(
         ZoneShowcase("Vùng Phiêu lưu", "Tốc độ cao & vòng xoắn nghẹt thở", Icons.Filled.LocalFireDepartment, ChipTone.Danger),
         ZoneShowcase("Vùng Nước", "Vượt thác mát lạnh sảng khoái", Icons.Filled.WaterDrop, ChipTone.Info),
         ZoneShowcase("Vùng Gia đình", "Vui nhộn cho mọi lứa tuổi", Icons.Filled.FamilyRestroom, ChipTone.Success),
+        ZoneShowcase("Vùng Trung tâm", "Ngắm toàn cảnh từ trên cao", Icons.Filled.Attractions, ChipTone.Info),
         ZoneShowcase("Vùng Bí ẩn", "Hành trình kỳ bí đầy bất ngờ", Icons.Filled.DarkMode, ChipTone.Warning),
     )
 

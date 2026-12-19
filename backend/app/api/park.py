@@ -11,8 +11,10 @@ from app.core.rbac import Perm
 from app.core.timeutil import park_today
 from app.models import User
 from app.schemas import (
+    BatchQrIn,
     BookingIn,
     BookingOut,
+    OrderOut,
     PurchaseTicketIn,
     QrOut,
     QrPublicKeyOut,
@@ -23,6 +25,7 @@ from app.schemas import (
     SlotOut,
     TicketOut,
     TicketTypeOut,
+    WalkUpIn,
 )
 from app.services import ride_service, ticket_service
 from app.services.idempotency import run_idempotent
@@ -53,21 +56,36 @@ async def ticket_types(_: CurrentUser, db: DB):
     return await ticket_service.list_ticket_types(db)
 
 
-@router.post("/tickets/purchase", response_model=list[TicketOut], tags=["tickets"],
-             status_code=status.HTTP_201_CREATED)
-async def purchase(data: PurchaseTicketIn, user: Buyer, db: DB, request: Request,
-                   idempotency_key: IdemKey = None):
+@router.post(
+    "/tickets/purchase",
+    response_model=list[TicketOut],
+    tags=["tickets"],
+    status_code=status.HTTP_201_CREATED,
+)
+async def purchase(
+    data: PurchaseTicketIn, user: Buyer, db: DB, request: Request, idempotency_key: IdemKey = None
+):
     async def handler():
-        return await ticket_service.purchase(db, user, data.ticket_type_id, data.visit_date,
-                                             data.quantity)
+        return await ticket_service.purchase_order(db, user.id, data)
 
-    return await run_idempotent(db, request, user.id, idempotency_key, data.model_dump(), handler,
-                                status_code=201)
+    return await run_idempotent(
+        db, request, user.id, idempotency_key, data.model_dump(), handler, status_code=201
+    )
 
 
 @router.get("/tickets", response_model=list[TicketOut], tags=["tickets"])
 async def my_tickets(user: TicketOwner, db: DB, limit: Limit = 50, offset: Offset = 0):
     return await ticket_service.my_tickets(db, user.id, limit, offset)
+
+
+@router.get("/orders", response_model=list[OrderOut])
+async def orders(user: TicketOwner, db: DB, limit: Limit = 50, offset: Offset = 0):
+    return await ticket_service.list_orders(db, user.id, limit, offset)
+
+
+@router.post("/tickets/batch-qr", response_model=QrOut)
+async def batch(data: BatchQrIn, user: TicketOwner, db: DB):
+    return await ticket_service.batch_ticket_qr(db, user, data.ticket_ids)
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketOut, tags=["tickets"])
@@ -102,15 +120,18 @@ async def slots(ride_id: int, _: RideReader, db: DB, day: Annotated[date | None,
 
 
 # ------------------------------------------------------------------ Đặt lịch
-@router.post("/bookings", response_model=BookingOut, tags=["bookings"],
-             status_code=status.HTTP_201_CREATED)
-async def create_booking(data: BookingIn, user: BookingUser, db: DB, request: Request,
-                         idempotency_key: IdemKey = None):
+@router.post(
+    "/bookings", response_model=BookingOut, tags=["bookings"], status_code=status.HTTP_201_CREATED
+)
+async def create_booking(
+    data: BookingIn, user: BookingUser, db: DB, request: Request, idempotency_key: IdemKey = None
+):
     async def handler():
-        return await ride_service.book(db, user, data.slot_id)
+        return await ride_service.book(db, user, data.slot_id, data.party_size, data.use_vip_pass)
 
-    return await run_idempotent(db, request, user.id, idempotency_key, data.model_dump(), handler,
-                                status_code=201)
+    return await run_idempotent(
+        db, request, user.id, idempotency_key, data.model_dump(), handler, status_code=201
+    )
 
 
 @router.get("/bookings", response_model=list[BookingOut], tags=["bookings"])
@@ -129,10 +150,39 @@ async def booking_qr(booking_id: int, user: BookingUser, db: DB):
 
 
 # ------------------------------------------------------------------ Hàng đợi ảo
-@router.post("/queue", response_model=QueueEntryOut, tags=["queue"],
-             status_code=status.HTTP_201_CREATED)
-async def join_queue(data: QueueJoinIn, user: QueueUser, db: DB):
-    return await ride_service.join_queue(db, user, data.ride_id)
+@router.post("/queue", response_model=QueueEntryOut, tags=["queue"], status_code=status.HTTP_201_CREATED)
+async def join_queue(
+    data: QueueJoinIn, user: QueueUser, db: DB, request: Request, idempotency_key: IdemKey = None
+):
+    return await run_idempotent(
+        db,
+        request,
+        user.id,
+        idempotency_key,
+        data.model_dump(),
+        lambda: ride_service.join_queue(db, user, data.ride_id, data),
+        201,
+    )
+
+
+@router.post("/rides/{ride_id}/walk-up", response_model=QueueEntryOut, status_code=201)
+async def walk_up(
+    ride_id: int,
+    data: WalkUpIn,
+    user: QueueUser,
+    db: DB,
+    request: Request,
+    idempotency_key: IdemKey = None,
+):
+    return await run_idempotent(
+        db,
+        request,
+        user.id,
+        idempotency_key,
+        data.model_dump(),
+        lambda: ride_service.join_queue(db, user, ride_id, data, True),
+        201,
+    )
 
 
 @router.get("/queue", response_model=list[QueueEntryOut], tags=["queue"])

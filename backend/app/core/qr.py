@@ -15,12 +15,15 @@ from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 from app.core.config import settings
 
 PREFIX = "PK1"
-QR_TYPES = ("TICKET", "BOOKING", "QUEUE")
+QR_TYPES = ("TICKET", "TICKET_BATCH", "BOOKING", "QUEUE")
 MAX_TOKEN_LENGTH = 1024
 _B64_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -74,13 +77,36 @@ class QrSigner:
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
         ).decode()
 
-    def issue(self, typ: str, rid: int, uid: int, ttl: int | None = None) -> tuple[str, int]:
+    def issue_batch(self, rids, uid, ttl=None):
+        if not self.valid_ids(rids):
+            raise ValueError("Invalid batch")
+        return self.issue("TICKET_BATCH", sorted(rids), uid, ttl)
+
+    @staticmethod
+    def valid_ids(ids):
+        return (
+            isinstance(ids, list)
+            and 1 <= len(ids) <= 10
+            and all(type(i) is int and 0 < i < 2**63 for i in ids)
+            and len(set(ids)) == len(ids)
+        )
+
+    def issue(self, typ: str, rid: int | list[int], uid: int, ttl: int | None = None) -> tuple[str, int]:
         if typ not in QR_TYPES:
             raise ValueError(typ)
         now = int(time.time())
         exp = now + (ttl or settings.QR_TTL_SECONDS)
-        payload = {"v": 1, "typ": typ, "rid": rid, "uid": uid, "iat": now, "exp": exp,
-                   "jti": uuid.uuid4().hex}
+        payload = {
+            "v": 1,
+            "typ": typ,
+            "rid": rid,
+            "uid": uid,
+            "iat": now,
+            "exp": exp,
+            "jti": uuid.uuid4().hex,
+        }
+        if typ == "TICKET_BATCH":
+            payload["rids"] = payload.pop("rid")
         payload_b64 = _b64e(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode())
         signing_input = f"{PREFIX}.{payload_b64}".encode()
         sig_b64 = _b64e(self._private.sign(signing_input))
@@ -110,7 +136,12 @@ class QrSigner:
             not isinstance(payload, dict)
             or payload.get("v") != 1
             or payload.get("typ") not in QR_TYPES
-            or not all(isinstance(payload.get(k), int) for k in ("rid", "uid", "iat", "exp"))
+            or not all(type(payload.get(k)) is int for k in ("uid", "iat", "exp"))
+            or (
+                not self.valid_ids(payload.get("rids")) or "rid" in payload
+                if payload.get("typ") == "TICKET_BATCH"
+                else type(payload.get("rid")) is not int or "rids" in payload
+            )
             or not isinstance(payload.get("jti"), str)
             or not re.fullmatch(r"[0-9a-f]{32}", payload["jti"])
         ):

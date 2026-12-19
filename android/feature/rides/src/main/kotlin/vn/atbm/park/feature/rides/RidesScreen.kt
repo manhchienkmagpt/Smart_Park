@@ -106,8 +106,9 @@ internal fun RideStatus.label(): Pair<String, ChipTone> = when (this) {
 }
 
 @Composable
-internal fun RidesRoute(onBack: () -> Unit, onOpen: (Long) -> Unit, onMyRides: () -> Unit) {
+internal fun RidesRoute(visitor:Boolean,onBack: () -> Unit, onOpen: (Long) -> Unit, onMyRides: () -> Unit) {
     val vm: RidesViewModel = hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(vm) { vn.atbm.park.core.data.ParkEvents.events.collect { vm.refresh() } }
     val s by vm.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -137,7 +138,7 @@ internal fun RidesRoute(onBack: () -> Unit, onOpen: (Long) -> Unit, onMyRides: (
         subtitle = "$openCount/${s.rides.size} trò chơi đang mở cửa",
         onBack = onBack,
         actions = {
-            IconButton(onClick = onMyRides) { Icon(Icons.AutoMirrored.Filled.EventNote, "Lượt chơi của tôi") }
+            if(visitor) IconButton(onClick = onMyRides) { Icon(Icons.AutoMirrored.Filled.EventNote, "Lượt chơi của tôi") }
             IconButton(onClick = vm::refresh) { Icon(Icons.Filled.Refresh, "Làm mới") }
         },
     ) { padding ->

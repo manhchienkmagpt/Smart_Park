@@ -4,7 +4,14 @@ import re
 from datetime import date, datetime, time
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.core.security import PASSWORD_MAX_LENGTH, password_policy_error
 
@@ -82,6 +89,8 @@ class ChangePasswordIn(BaseModel):
 
 
 class UserOut(ORM):
+    assigned_station_type: Literal["GATE", "RIDE", "COUNTER"] | None = None
+    assigned_ride_id: int | None = Field(None, gt=0)
     id: int
     email: str
     full_name: str
@@ -137,6 +146,9 @@ class AdminTransactionOut(TransactionOut):
 
 # ------------------------------------------------------------------ Vé
 class TicketTypeOut(ORM):
+    fast_pass_quota: int = Field(0, ge=0, le=100)
+    min_height_cm: int | None = Field(None, ge=0, le=250)
+    max_height_cm: int | None = Field(None, ge=0, le=250)
     id: int
     code: str
     name: str
@@ -145,14 +157,54 @@ class TicketTypeOut(ORM):
     is_active: bool
 
 
-class PurchaseTicketIn(BaseModel):
-    # Không nhận giá từ client — giá luôn lấy từ DB (wallet-transaction rule 4)
+class PurchaseItemIn(BaseModel):
     ticket_type_id: int = Field(gt=0)
-    visit_date: date
     quantity: int = Field(ge=1, le=10)
 
 
+class PurchaseTicketIn(BaseModel):
+    visit_date: date
+    ticket_type_id: int | None = Field(None, gt=0)
+    quantity: int | None = Field(None, ge=1, le=10)
+    items: list[PurchaseItemIn] | None = Field(None, min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def cart(self):
+        if self.items is None:
+            if not self.ticket_type_id or not self.quantity:
+                raise ValueError("Thiếu giỏ vé")
+        elif self.quantity or self.ticket_type_id or sum(i.quantity for i in self.items) > 10:
+            raise ValueError("Chỉ dùng một định dạng giỏ vé, tối đa 10 vé")
+        return self
+
+
+class BatchQrIn(BaseModel):
+    ticket_ids: list[Annotated[int, Field(gt=0, strict=True)]] = Field(min_length=1, max_length=10)
+
+
+class OrderOut(ORM):
+    id: int
+    user_id: int
+    visit_date: date
+    total_amount: int
+    payment_method: str
+    created_at: datetime
+    created_by_staff_id: int | None
+    payment_intent_id: int | None
+
+
+class PosOrderIn(PurchaseTicketIn):
+    user_id: int = Field(gt=0)
+
+
+class PosTopupIn(TopupIn):
+    user_id: int = Field(gt=0)
+
+
 class TicketOut(BaseModel):
+    order_id: int | None = None
+    fast_pass_remaining: int = 0
+    auto_checked_out: bool = False
     id: int
     ticket_type_id: int
     ticket_type_name: str
@@ -182,6 +234,9 @@ class QrPublicKeyOut(BaseModel):
 
 # ------------------------------------------------------------------ Trò chơi
 class RideOut(ORM):
+    walk_up_available: bool = False
+    booking_quota_percent: int = Field(50, ge=0, le=100)
+    boarding_minutes: int = Field(2, ge=0, le=60)
     id: int
     name: str
     description: str
@@ -206,11 +261,19 @@ class SlotOut(BaseModel):
     available: int
 
 
-class BookingIn(BaseModel):
+class WalkUpIn(BaseModel):
+    party_size: int = Field(1, ge=1, le=1000)
+    use_vip_pass: bool = False
+
+
+class BookingIn(WalkUpIn):
     slot_id: int = Field(gt=0)
 
 
 class BookingOut(BaseModel):
+    party_size: int = 1
+    vip_pass_used: int = 0
+    is_priority: bool = False
     id: int
     slot_id: int
     ride_id: int
@@ -222,11 +285,17 @@ class BookingOut(BaseModel):
     created_at: datetime
 
 
-class QueueJoinIn(BaseModel):
+class QueueJoinIn(WalkUpIn):
     ride_id: int = Field(gt=0)
 
 
 class QueueEntryOut(BaseModel):
+    sample_code: str | None = None
+    price_paid: int = 0
+    entry_mode: str = "QUEUE"
+    party_size: int = 1
+    vip_pass_used: int = 0
+    is_priority: bool = False
     id: int
     ride_id: int
     ride_name: str
@@ -240,7 +309,7 @@ class QueueEntryOut(BaseModel):
 # ------------------------------------------------------------------ Nhân viên
 class ScanIn(BaseModel):
     qr_token: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
-    action: Literal["CHECK_IN", "CHECK_OUT", "RIDE"]
+    action: Literal["CHECK_IN", "TEMP_EXIT", "CHECK_OUT", "RIDE"]
     ride_id: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
@@ -280,12 +349,17 @@ class AdminUserOut(UserOut):
 
 
 class AdminUserPatch(BaseModel):
+    assigned_station_type: Literal["GATE", "RIDE", "COUNTER"] | None = None
+    assigned_ride_id: int | None = Field(None, gt=0)
     role: Literal["VISITOR", "STAFF", "ADMIN"] | None = None
     is_active: bool | None = None
     unlock: bool | None = None
 
 
 class TicketTypeIn(BaseModel):
+    fast_pass_quota: int = Field(0, ge=0, le=100)
+    min_height_cm: int | None = Field(None, ge=0, le=250)
+    max_height_cm: int | None = Field(None, ge=0, le=250)
     code: Annotated[str, StringConstraints(pattern=r"^[A-Z0-9_]{2,32}$")]
     name: ShortText
     description: LongText = ""
@@ -294,6 +368,9 @@ class TicketTypeIn(BaseModel):
 
 
 class TicketTypePatch(BaseModel):
+    fast_pass_quota: int = Field(0, ge=0, le=100)
+    min_height_cm: int | None = Field(None, ge=0, le=250)
+    max_height_cm: int | None = Field(None, ge=0, le=250)
     name: ShortText | None = None
     description: LongText | None = None
     price: int | None = Field(default=None, gt=0, le=100_000_000)
@@ -301,9 +378,11 @@ class TicketTypePatch(BaseModel):
 
 
 class RideIn(BaseModel):
+    booking_quota_percent: int = Field(50, ge=0, le=100)
+    boarding_minutes: int = Field(2, ge=0, le=60)
     name: ShortText
     description: LongText = ""
-    image_url: Annotated[str, StringConstraints(pattern=r"^https://[^\s]{1,500}$")] | None = None
+    image_url: Annotated[str, StringConstraints(pattern=r"^(https://[^\s]{1,500}|/app/park/img_ride_[a-z]+\.jpg)$")] | None = None
     zone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     min_height_cm: int | None = Field(default=None, ge=50, le=220)
     duration_minutes: int = Field(ge=1, le=240)
@@ -313,9 +392,13 @@ class RideIn(BaseModel):
 
 
 class RidePatch(BaseModel):
+    cancel_and_refund: bool = False
+    impact_token: str | None = None
+    booking_quota_percent: int = Field(50, ge=0, le=100)
+    boarding_minutes: int = Field(2, ge=0, le=60)
     name: ShortText | None = None
     description: LongText | None = None
-    image_url: Annotated[str, StringConstraints(pattern=r"^https://[^\s]{1,500}$")] | None = None
+    image_url: Annotated[str, StringConstraints(pattern=r"^(https://[^\s]{1,500}|/app/park/img_ride_[a-z]+\.jpg)$")] | None = None
     zone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
     min_height_cm: int | None = Field(default=None, ge=50, le=220)
     duration_minutes: int | None = Field(default=None, ge=1, le=240)
@@ -325,11 +408,13 @@ class RidePatch(BaseModel):
 
 
 class SlotGenerateIn(BaseModel):
-    day: date
+    day: date | None = None
+    from_day: date | None = None
+    to_day: date | None = None
     start_time: time
     end_time: time
-    interval_minutes: int = Field(ge=10, le=240)
-    capacity: int = Field(ge=1, le=1000)
+    interval_minutes: int = Field(30, ge=10, le=240)
+    capacity: int | None = Field(None, ge=1, le=1000)
 
     @model_validator(mode="after")
     def _order(self):
@@ -339,6 +424,9 @@ class SlotGenerateIn(BaseModel):
 
 
 class ScheduleIn(BaseModel):
+    cancel_and_refund: bool = False
+    impact_token: str | None = None
+    daily_capacity: int = Field(2000, gt=0)
     open_time: time
     close_time: time
     is_closed: bool = False
@@ -352,6 +440,8 @@ class ScheduleIn(BaseModel):
 
 
 class ScheduleOut(BaseModel):
+    available: int = 0
+    daily_capacity: int = Field(2000, gt=0)
     day: date
     open_time: time
     close_time: time
@@ -370,9 +460,35 @@ class AuditLogOut(ORM):
 
 
 class StatsOut(BaseModel):
+    visitors_in_park_now: int
+    refunds_today: int
+    net_revenue_today: int
     users: int
     visitors_today: int
     tickets_sold_today: int
     revenue_today: int
     rides_open: int
     waiting_in_queues: int
+
+
+class CreateEmployee(RegisterIn):
+    role: Literal["STAFF", "ADMIN"]
+    assigned_station_type: Literal["GATE", "RIDE", "COUNTER"] | None = None
+    assigned_ride_id: int | None = Field(None, gt=0)
+
+
+class ImpactPreviewOut(BaseModel):
+    issued: int
+    booked: int
+    waiting: int
+    called: int
+    holds: int
+    refund_amount: int
+    vip_passes: int
+    impact_token: str
+
+
+class RideOperationalOut(BaseModel):
+    summary: RideQueueOut
+    entries: list[QueueEntryOut]
+    bookings: list[BookingOut]

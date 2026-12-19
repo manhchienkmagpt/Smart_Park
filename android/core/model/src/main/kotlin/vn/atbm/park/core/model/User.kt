@@ -12,6 +12,8 @@ data class User(
     val role: Role,
     val createdAt: Instant,
     val permissions: Set<String> = emptySet(),
+    val assignedStationType: String? = null,
+    val assignedRideId: Long? = null,
 ) {
     fun can(permission: String): Boolean = permission in permissions
 }

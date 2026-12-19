@@ -120,6 +120,7 @@ internal class MyRidesViewModel @Inject constructor(private val repository: Ride
 @Composable
 internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQueueQr: (Long) -> Unit) {
     val vm: MyRidesViewModel = hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(vm) { vn.atbm.park.core.data.ParkEvents.events.collect { vm.refresh() } }
     val s by vm.uiState.collectAsStateWithLifecycle()
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
@@ -197,7 +198,7 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
                                         tone = tone,
                                     )
                                 }
-                                Text(e.rideName, style = MaterialTheme.typography.titleLarge)
+                                Text(e.rideName+" • ${e.partySize} khách"+if(e.isPriority)" VIP" else "", style = MaterialTheme.typography.titleLarge)
                                 if (e.status == QueueStatus.WAITING) {
                                     Text(
                                         "Thời gian chờ ước tính: ~${e.estimatedWaitMinutes ?: 0} phút",
@@ -242,7 +243,7 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
                                         onClick = { vm.leaveQueue(e.id) },
                                         modifier = Modifier.heightIn(min = 48.dp),
                                     ) {
-                                        Text("Rời hàng", color = MaterialTheme.colorScheme.error)
+                                        Text(if(isCalled)"Bỏ lượt (không hoàn)" else "Rời hàng", color = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             },
@@ -267,7 +268,7 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
                         val canUse = b.status == BookingStatus.BOOKED && b.endAt.isAfter(Instant.now())
                         SectionCard {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(b.rideName, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                Text(b.rideName+" • ${b.partySize} khách"+if(b.isPriority)" VIP" else "", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                                 StatusChip(label, tone)
                             }
                             Text(

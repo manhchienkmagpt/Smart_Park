@@ -23,9 +23,10 @@ import javax.inject.Inject
 @HiltViewModel
 internal class RideQrViewModel @Inject constructor(val repository: RideRepository) : ViewModel()
 
-fun NavGraphBuilder.ridesGraph(navController: NavController) {
+fun NavGraphBuilder.ridesGraph(navController: NavController,visitor:Boolean) {
     composable<RidesDestination> {
         RidesRoute(
+            visitor=visitor,
             onBack = navController::popBackStack,
             onOpen = { navController.navigate(RideDetailDestination(it)) },
             onMyRides = { navController.navigate(MyRidesDestination) },
@@ -33,6 +34,7 @@ fun NavGraphBuilder.ridesGraph(navController: NavController) {
     }
     composable<RideDetailDestination> {
         RideDetailRoute(
+            onWalkQr={navController.navigate(RideQrDestination("QUEUE",it))},
             onBack = navController::popBackStack,
             onOpenMyRides = { navController.navigate(MyRidesDestination) },
         )

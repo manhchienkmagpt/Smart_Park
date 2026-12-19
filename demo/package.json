@@ -1,0 +1,8 @@
+{
+  "name": "park-demo",
+  "private": true,
+  "dependencies": {
+    "@xterm/xterm": "5.5.0",
+    "swagger-ui-dist": "5.29.5"
+  }
+}

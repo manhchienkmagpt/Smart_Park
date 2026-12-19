@@ -13,3 +13,7 @@ dependencies {
     implementation(libs.camerax.view)
     implementation(libs.mlkit.barcode)
 }
+
+dependencies {
+    implementation(project(":core:network"))
+}

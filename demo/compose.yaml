@@ -1,0 +1,20 @@
+# Chạy cùng compose.yaml gốc, với -p park-evidence và --env-file demo/.env.
+services:
+  api:
+    env_file: !override [./demo/.env]
+    environment:
+      ENV: development
+      PARK_ENFORCE_OPENING_HOURS: "false"
+      ALLOW_LEGACY_MOCK_TOPUP: "true"
+      PAYMENT_SIMULATION: "true"
+      PARK_DEFAULT_OPEN: "00:00"
+      PARK_DEFAULT_CLOSE: "23:59:59.999999"
+    volumes:
+      - ./backend/app:/app/app:ro
+  nginx:
+    ports: !override
+      - "127.0.0.1:18080:80"
+      - "127.0.0.1:18443:443"
+  mailpit:
+    ports: !override
+      - "127.0.0.1:18025:8025"

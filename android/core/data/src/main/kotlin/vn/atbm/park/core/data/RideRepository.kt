@@ -1,5 +1,7 @@
 package vn.atbm.park.core.data
 
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import vn.atbm.park.core.data.local.RideDao
@@ -14,54 +16,113 @@ import vn.atbm.park.core.network.ParkApi
 import vn.atbm.park.core.network.dto.BookingRequest
 import vn.atbm.park.core.network.dto.QueueJoinRequest
 import vn.atbm.park.core.network.dto.RideDto
-import java.time.LocalDate
-import javax.inject.Inject
 
 interface RideRepository {
     val rides: Flow<List<Ride>>
+
     suspend fun refreshRides(): Result<Unit>
+
     suspend fun ride(id: Long): Result<Ride>
+
     suspend fun slots(rideId: Long, day: LocalDate): Result<List<RideSlot>>
-    suspend fun book(slotId: Long, idempotencyKey: String): Result<Booking>
+
+    suspend fun book(slotId: Long, idempotencyKey: String, size: Int, vip: Boolean): Result<Booking>
+
     suspend fun bookings(): Result<List<Booking>>
+
     suspend fun cancelBooking(id: Long): Result<Booking>
+
     suspend fun bookingQr(id: Long): Result<QrCode>
-    suspend fun joinQueue(rideId: Long): Result<QueueEntry>
+
+    suspend fun joinQueue(
+        rideId: Long,
+        key: String,
+        size: Int,
+        vip: Boolean,
+        walk: Boolean,
+    ): Result<QueueEntry>
+
     suspend fun myQueue(): Result<List<QueueEntry>>
+
     suspend fun leaveQueue(id: Long): Result<Unit>
+
     suspend fun queueQr(id: Long): Result<QrCode>
 }
 
-internal class DefaultRideRepository @Inject constructor(
-    private val api: ParkApi,
-    private val dao: RideDao,
-) : RideRepository {
+internal class DefaultRideRepository
+@Inject
+constructor(private val api: ParkApi, private val dao: RideDao) : RideRepository {
 
-    override val rides: Flow<List<Ride>> = dao.observeAll().map { list -> list.map { it.toModel() } }
+    override val rides: Flow<List<Ride>> =
+        dao.observeAll().map { list -> list.map { it.toModel() } }
 
-    override suspend fun refreshRides() = apiCall { dao.replaceAll(api.rides().map { it.toEntity() }) }
+    override suspend fun refreshRides() = apiCall {
+        dao.replaceAll(api.rides().map { it.toEntity() })
+    }
+
     override suspend fun ride(id: Long) = apiCall { api.ride(id).toModel() }
-    override suspend fun slots(rideId: Long, day: LocalDate) =
-        apiCall { api.slots(rideId, day.toString()).map { it.toModel() } }
-    override suspend fun book(slotId: Long, idempotencyKey: String) =
-        apiCall { api.book(idempotencyKey, BookingRequest(slotId)).toModel() }
+
+    override suspend fun slots(rideId: Long, day: LocalDate) = apiCall {
+        api.slots(rideId, day.toString()).map { it.toModel() }
+    }
+
+    override suspend fun book(slotId: Long, idempotencyKey: String, size: Int, vip: Boolean) =
+        apiCall {
+            api.book(idempotencyKey, BookingRequest(slotId, size, vip)).toModel()
+        }
+
     override suspend fun bookings() = apiCall { api.bookings().map { it.toModel() } }
+
     override suspend fun cancelBooking(id: Long) = apiCall { api.cancelBooking(id).toModel() }
+
     override suspend fun bookingQr(id: Long) = apiCall { api.bookingQr(id).toModel() }
-    override suspend fun joinQueue(rideId: Long) = apiCall { api.joinQueue(QueueJoinRequest(rideId)).toModel() }
+
+    override suspend fun joinQueue(
+        rideId: Long,
+        key: String,
+        size: Int,
+        vip: Boolean,
+        walk: Boolean,
+    ) = apiCall {
+        val body = QueueJoinRequest(rideId, size, vip)
+        (if (walk) api.walk(rideId, key, body) else api.joinQueue(key, body)).toModel()
+    }
+
     override suspend fun myQueue() = apiCall { api.myQueue().map { it.toModel() } }
+
     override suspend fun leaveQueue(id: Long) = apiCall { api.leaveQueue(id) }
+
     override suspend fun queueQr(id: Long) = apiCall { api.queueQr(id).toModel() }
 }
 
-private fun RideDto.toEntity() = RideEntity(
-    id, name, description, imageUrl, zone, minHeightCm, durationMinutes, capacityPerRun, price, status,
-    waitingCount, estimatedWaitMinutes,
-)
+private fun RideDto.toEntity() =
+    RideEntity(
+        id,
+        name,
+        description,
+        imageUrl,
+        zone,
+        minHeightCm,
+        durationMinutes,
+        capacityPerRun,
+        price,
+        status,
+        waitingCount,
+        estimatedWaitMinutes,
+    )
 
-private fun RideEntity.toModel() = Ride(
-    id = id, name = name, description = description, imageUrl = imageUrl, zone = zone,
-    minHeightCm = minHeightCm, durationMinutes = durationMinutes, capacityPerRun = capacityPerRun,
-    price = price, status = RideStatus.entries.firstOrNull { it.name == status } ?: RideStatus.CLOSED,
-    waitingCount = waitingCount, estimatedWaitMinutes = estimatedWaitMinutes,
-)
+private fun RideEntity.toModel() =
+    Ride(
+        id = id,
+        name = name,
+        description = description,
+        imageUrl = imageUrl,
+        zone = zone,
+        minHeightCm = minHeightCm,
+        durationMinutes = durationMinutes,
+        capacityPerRun = capacityPerRun,
+        price = price,
+        status = RideStatus.entries.firstOrNull { it.name == status } ?: RideStatus.CLOSED,
+        waitingCount = waitingCount,
+        estimatedWaitMinutes = estimatedWaitMinutes,
+    )

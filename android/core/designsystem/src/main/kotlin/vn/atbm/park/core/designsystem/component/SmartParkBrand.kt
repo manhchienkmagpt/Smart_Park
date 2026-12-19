@@ -109,9 +109,18 @@ fun SmartParkWordmark(
 fun localRideDrawableFor(rideName: String): Int? {
     val n = rideName.lowercase()
     return when {
+        "tháp rơi" in n -> R.drawable.img_ride_droptower
+        "đĩa bay" in n -> R.drawable.img_ride_disk
+        "trượt nước" in n -> R.drawable.img_ride_slide
+        "vượt sóng" in n -> R.drawable.img_ride_rapids
+        "tàu hỏa" in n -> R.drawable.img_ride_train
+        "mê cung" in n -> R.drawable.img_ride_mirrors
+        "5d" in n -> R.drawable.img_ride_cinema
+        "khinh khí" in n -> R.drawable.img_ride_balloon
+        "trên không" in n -> R.drawable.img_ride_swings
         "tàu lượn" in n || "siêu tốc" in n || "coaster" in n -> R.drawable.img_ride_rollercoaster
         "đu quay" in n || "khổng lồ" in n || "ferris" in n -> R.drawable.img_ride_ferriswheel
-        "thác nước" in n || "vượt thác" in n || "nước" in n -> R.drawable.img_ride_waterfall
+        "thác nước" in n || "vượt thác" in n -> R.drawable.img_ride_waterfall
         "nhà ma" in n || "bí ẩn" in n || "ám" in n -> R.drawable.img_ride_hauntedhouse
         "xe điện" in n || "xe đụng" in n || "bumper" in n -> R.drawable.img_ride_bumpercar
         "ngựa gỗ" in n || "vòng quay" in n || "carousel" in n -> R.drawable.img_ride_carousel
@@ -133,9 +142,26 @@ fun RideBannerImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val localRes = localRideDrawableFor(rideName)
+    val localRes = when (imageUrl) {
+        "/app/park/img_ride_rollercoaster.jpg" -> R.drawable.img_ride_rollercoaster
+        "/app/park/img_ride_ferriswheel.jpg" -> R.drawable.img_ride_ferriswheel
+        "/app/park/img_ride_waterfall.jpg" -> R.drawable.img_ride_waterfall
+        "/app/park/img_ride_hauntedhouse.jpg" -> R.drawable.img_ride_hauntedhouse
+        "/app/park/img_ride_bumpercar.jpg" -> R.drawable.img_ride_bumpercar
+        "/app/park/img_ride_carousel.jpg" -> R.drawable.img_ride_carousel
+        "/app/park/img_ride_droptower.jpg" -> R.drawable.img_ride_droptower
+        "/app/park/img_ride_disk.jpg" -> R.drawable.img_ride_disk
+        "/app/park/img_ride_slide.jpg" -> R.drawable.img_ride_slide
+        "/app/park/img_ride_rapids.jpg" -> R.drawable.img_ride_rapids
+        "/app/park/img_ride_train.jpg" -> R.drawable.img_ride_train
+        "/app/park/img_ride_mirrors.jpg" -> R.drawable.img_ride_mirrors
+        "/app/park/img_ride_cinema.jpg" -> R.drawable.img_ride_cinema
+        "/app/park/img_ride_balloon.jpg" -> R.drawable.img_ride_balloon
+        "/app/park/img_ride_swings.jpg" -> R.drawable.img_ride_swings
+        else -> localRideDrawableFor(rideName)
+    }
     val customRemoteUrl = imageUrl?.takeIf {
-        it.isNotBlank() && "picsum.photos" !in it && localRes == null
+        it.startsWith("https://") && "picsum.photos" !in it
     }
     Box(modifier = modifier) {
         Image(

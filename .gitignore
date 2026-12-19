@@ -1,5 +1,7 @@
 # Secrets & generated keys
 .env
+/evidence/
+/demo/node_modules/
 infra/certs/
 infra/keys/
 *.pem
@@ -10,6 +12,8 @@ infra/keys/
 # CA của dự án được sinh khi chạy, app Android copy vào lúc build
 android/core/network/src/main/res/raw/park_ca.*
 
+/web/node_modules/
+/web/dist/
 # Python
 __pycache__/
 *.py[cod]
