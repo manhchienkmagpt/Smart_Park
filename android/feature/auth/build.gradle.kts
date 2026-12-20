@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "vn.atbm.park.feature.auth"
 }
+
+dependencies {
+    implementation(libs.androidx.activity.compose)
+}

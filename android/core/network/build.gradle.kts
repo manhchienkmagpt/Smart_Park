@@ -40,6 +40,7 @@ tasks.named("preBuild") { dependsOn(copyParkCa) }
 
 dependencies {
     implementation(project(":core:security"))
+    implementation(libs.datastore.preferences)
     api(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     api(libs.okhttp)

@@ -86,10 +86,38 @@ import vn.atbm.park.core.designsystem.component.lucianShake
 import vn.atbm.park.core.designsystem.theme.ParkTheme
 
 @Composable
-internal fun LoginRoute(onRegister: () -> Unit, onForgot: () -> Unit, warning: String?) {
+internal fun LoginRoute(
+    onRegister: () -> Unit,
+    onForgot: () -> Unit,
+    warning: String?,
+    onMessage: (String) -> Unit = {},
+) {
     val viewModel: LoginViewModel = hiltViewModel()
+    val serverViewModel: ServerConnectViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LoginContent(uiState, viewModel, onRegister, onForgot, warning)
+    val currentServerUrl by serverViewModel.currentUrl.collectAsStateWithLifecycle()
+    var showServerDialog by rememberSaveable { mutableStateOf(false) }
+
+    LoginContent(
+        uiState = uiState,
+        actions = viewModel,
+        onRegister = onRegister,
+        onForgot = onForgot,
+        warning = warning,
+        serverUrl = currentServerUrl,
+        onOpenServerConnect = { showServerDialog = true },
+    )
+
+    if (showServerDialog) {
+        ServerConnectDialog(
+            onDismiss = { showServerDialog = false },
+            onConnected = { url ->
+                showServerDialog = false
+                onMessage("Đã kết nối máy chủ ${formatServerHost(url)}")
+            },
+            viewModel = serverViewModel,
+        )
+    }
 }
 
 @Composable
@@ -100,6 +128,8 @@ fun LoginContent(
     onForgot: () -> Unit,
     warning: String? = null,
     modifier: Modifier = Modifier,
+    serverUrl: String? = null,
+    onOpenServerConnect: (() -> Unit)? = null,
 ) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -205,6 +235,13 @@ fun LoginContent(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 Text("Chưa có tài khoản? Đăng ký", style = MaterialTheme.typography.labelLarge)
+            }
+
+            if (serverUrl != null && onOpenServerConnect != null) {
+                ServerStatusPill(
+                    currentUrl = serverUrl,
+                    onClick = onOpenServerConnect,
+                )
             }
         }
     }

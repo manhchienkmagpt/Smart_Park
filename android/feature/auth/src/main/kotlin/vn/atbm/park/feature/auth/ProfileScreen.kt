@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -173,9 +174,12 @@ private fun initialsOf(fullName: String, email: String): String {
 @Composable
 internal fun ProfileRoute(onBack: () -> Unit) {
     val vm: ProfileViewModel = hiltViewModel()
+    val serverVm: ServerConnectViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
+    val currentServerUrl by serverVm.currentUrl.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
+    var showServerDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(s.message) {
         s.message?.let {
@@ -201,6 +205,17 @@ internal fun ProfileRoute(onBack: () -> Unit) {
             dismissButton = {
                 TextButton(onClick = { confirmLogout = false }) { Text("Huỷ") }
             },
+        )
+    }
+
+    if (showServerDialog) {
+        ServerConnectDialog(
+            onDismiss = { showServerDialog = false },
+            onConnected = { url ->
+                showServerDialog = false
+                vm.update { copy(message = "Đã kết nối máy chủ ${formatServerHost(url)}") }
+            },
+            viewModel = serverVm,
         )
     }
 
@@ -262,6 +277,24 @@ internal fun ProfileRoute(onBack: () -> Unit) {
                 ) {
                     Text("Giao diện Sáng / Tối", style = MaterialTheme.typography.titleMedium)
                     DayNightThemeToggle(width = 104.dp, height = 44.dp)
+                }
+            }
+
+            SectionCard {
+                Text("Máy chủ kết nối", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    currentServerUrl,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = { showServerDialog = true },
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Quét QR / Đổi máy chủ")
                 }
             }
 

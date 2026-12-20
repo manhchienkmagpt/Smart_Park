@@ -78,6 +78,7 @@ import vn.atbm.park.core.designsystem.component.ErrorBanner
 import vn.atbm.park.core.designsystem.component.ParkScaffold
 import vn.atbm.park.core.designsystem.component.ParkTextField
 import vn.atbm.park.core.designsystem.component.PrimaryButton
+import vn.atbm.park.core.designsystem.component.QrCameraPreview
 import vn.atbm.park.core.designsystem.component.SectionCard
 import vn.atbm.park.core.designsystem.component.StatMetricCard
 import vn.atbm.park.core.designsystem.component.StatusChip

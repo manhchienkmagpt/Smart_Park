@@ -72,6 +72,8 @@ services:
       - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       # Chỉ mount cert/key của server; khoá CA (infra/certs/private) không vào container Nginx
       - ./infra/certs/server:/etc/nginx/certs:ro
+      # Metadata công khai (IP LAN hiện tại + dấu vân tay CA) cho trang/modal QR kết nối
+      - ./infra/runtime:/usr/share/nginx/runtime:ro
     depends_on:
       init:
         condition: service_completed_successfully

@@ -18,7 +18,7 @@ Chi tiết: [docs/architecture.md](docs/architecture.md) · [docs/security.md](d
 
 ## Khởi động trên Windows
 
-Nhấp đúp [Start-Android.cmd](Start-Android.cmd) để chạy Docker Desktop, máy chủ, giả lập park35, ứng dụng Android và Web quản trị. Dùng [Start-SmartPark.cmd](Start-SmartPark.cmd) khi chỉ cần máy chủ và mã QR cài iPhone. Cả hai dùng môi trường chính.
+Nhấp đúp [Start-SmartPark.cmd](Start-SmartPark.cmd) để chạy Docker Desktop, khởi động toàn bộ máy chủ và xuất mã QR kết nối điện thoại (Android & iPhone). Khi server đang chạy và máy vừa đổi Wi-Fi/IP, nhấp đúp lại [Start-SmartPark.cmd](Start-SmartPark.cmd) sẽ bỏ qua bước build Docker để cập nhật chứng chỉ TLS và hiện mã QR mới ngay lập tức (thêm `--build` khi cần build lại image).
 
 ## Chạy backend
 
@@ -59,9 +59,10 @@ cd android
 ```
 
 - Emulator: mặc định gọi `https://10.0.2.2/`.
-- Máy thật: thêm `park.baseUrl=https://<IP-LAN>/` vào `android/local.properties`, và IP đó phải
-  có trong chứng chỉ (`python infra/scripts/init_env.py --force --sans <IP-LAN>`, xoá `infra/certs`,
-  rồi `docker compose up -d`).
+- Máy thật (kết nối động bằng QR — không cần build lại APK khi đổi IP):
+  1. Cài `app-debug.apk` lên điện thoại (đã đóng gói sẵn Root CA của máy chủ).
+  2. Chạy [Start-SmartPark.cmd](Start-SmartPark.cmd) (mỗi khi khởi động hoặc đổi Wi-Fi/IP). Script tự thêm IP mới vào chứng chỉ máy chủ (giữ nguyên CA), in mã QR lên terminal và mở trang `https://localhost/install`.
+  3. Trên app Android, bấm **Quét QR** ở màn Đăng nhập, màn **Chưa kết nối được máy chủ**, hoặc trong **Tài khoản → Máy chủ kết nối** (hoặc dùng Camera mặc định Android quét tab *Camera Android* dạng `smartpark://connect`). App tự xác thực TLS 1.2/1.3 với CA ghim và chuyển sang IP mới ngay lập tức.
 
 ## Cấu trúc
 
@@ -74,6 +75,6 @@ docs/        kiến trúc, bảo mật, kết quả kiểm thử, OpenAPI
 .claude/     29 skill có sẵn + 6 custom skill dùng để xây dựng dự án (xem .claude/skills/SOURCES.md)
 ```
 
-### Smart Park trên iPhone
+### Kết nối điện thoại (Android & iPhone) qua QR
 
-Chạy `Start-SmartPark.cmd` trên Windows để mở trang QR cài PWA. Máy chủ chạy tại [Web Portal](https://localhost/) và [ứng dụng di động](https://localhost/app/). Trên iPhone, dùng IP Wi-Fi hiển thị trong script. Xem [hướng dẫn chứng chỉ, cài đặt và tài khoản](docs/operations.md#cài-smart-park-lên-iphone).
+Chạy `Start-SmartPark.cmd` để khởi động máy chủ (hoặc cập nhật nhanh khi vừa đổi IP), in QR trên terminal và mở trang `https://localhost/install` (cũng có nút **QR điện thoại** ngay trên thanh đầu trang Web Portal). Xem chi tiết tại [hướng dẫn vận hành](docs/operations.md#kết-nối-điện-thoại-khi-đổi-ip-lan-android--iphone).

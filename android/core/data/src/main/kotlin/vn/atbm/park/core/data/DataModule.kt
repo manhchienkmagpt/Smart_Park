@@ -20,6 +20,7 @@ internal abstract class DataModule {
     @Binds abstract fun wallet(impl: DefaultWalletRepository): WalletRepository
     @Binds abstract fun staff(impl: DefaultStaffRepository): StaffRepository
     @Binds abstract fun admin(impl: DefaultAdminRepository): AdminRepository
+    @Binds abstract fun serverConnection(impl: DefaultServerConnectionRepository): ServerConnectionRepository
 
     companion object {
         @Provides @Singleton

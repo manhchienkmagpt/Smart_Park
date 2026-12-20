@@ -17,6 +17,7 @@ fun NavGraphBuilder.authGraph(navController: NavController, warning: String?, on
             onRegister = { navController.navigate(RegisterDestination) },
             onForgot = { navController.navigate(ForgotPasswordDestination) },
             warning = warning,
+            onMessage = onMessage,
         )
     }
     composable<RegisterDestination> {

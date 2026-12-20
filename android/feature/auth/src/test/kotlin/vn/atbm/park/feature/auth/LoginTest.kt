@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import vn.atbm.park.core.data.DataError
+import vn.atbm.park.core.data.ServerConnectionRepository
 import vn.atbm.park.core.data.SessionRepository
 import vn.atbm.park.core.data.SessionState
 import vn.atbm.park.core.designsystem.theme.ParkTheme
@@ -150,5 +151,69 @@ class LoginTest {
         assertTrue(vm.uiState.value.canReset)
         vm.reset()
         assertEquals(listOf(Triple("visitor@park.local", "482915", "New-Strong-Password-99")), session.resets)
+    }
+
+    @Test
+    fun `login screen displays active server pill and triggers connect callback`() {
+        var opened = false
+        compose.setContent {
+            ParkTheme {
+                LoginContent(
+                    LoginUiState(),
+                    object : LoginActions {
+                        override fun onEmailChange(value: String) = Unit
+                        override fun onPasswordChange(value: String) = Unit
+                        override fun onSubmit() = Unit
+                    },
+                    onRegister = {},
+                    onForgot = {},
+                    serverUrl = "https://192.168.1.45/",
+                    onOpenServerConnect = { opened = true },
+                )
+            }
+        }
+        compose.onNodeWithText("192.168.1.45").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("server_connect_pill").performScrollTo().performClick()
+        assertTrue(opened)
+    }
+
+    @Test
+    fun `server connect viewmodel verifies QR scan, handles failure, and resets to default`() {
+        val fakeRepo = object : ServerConnectionRepository {
+            override val currentUrl = MutableStateFlow("https://10.0.2.2/")
+            override val defaultUrl = "https://10.0.2.2/"
+            override val pinnedCaFingerprint = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+            override fun parseDisplayUrl(rawInput: String) = Result.success("https://192.168.1.45/")
+            override suspend fun connect(rawInput: String): Result<String> =
+                if (rawInput.contains("192.168.1.45")) {
+                    currentUrl.value = "https://192.168.1.45/"
+                    Result.success("https://192.168.1.45/")
+                } else {
+                    Result.failure(IllegalArgumentException("Chỉ chấp nhận kết nối HTTPS bảo mật."))
+                }
+            override suspend fun resetToDefault(): Result<String> {
+                currentUrl.value = defaultUrl
+                return Result.success(defaultUrl)
+            }
+        }
+
+        val vm = ServerConnectViewModel(fakeRepo)
+        var connectedUrl: String? = null
+
+        // QR lỗi -> tạm dừng scanner và hiện lỗi
+        vm.onQrScanned("http://bad-server/") { connectedUrl = it }
+        assertEquals(null, connectedUrl)
+        assertTrue(vm.uiState.value.scannerPaused)
+        assertTrue(vm.uiState.value.error.orEmpty().contains("HTTPS"))
+
+        // Quét lại QR hợp lệ -> thành công
+        vm.resumeScanner()
+        vm.onQrScanned("https://192.168.1.45/app/") { connectedUrl = it }
+        assertEquals("https://192.168.1.45/", connectedUrl)
+        assertEquals("https://192.168.1.45/", fakeRepo.currentUrl.value)
+
+        // Khôi phục mặc định
+        vm.resetToDefault { connectedUrl = it }
+        assertEquals("https://10.0.2.2/", connectedUrl)
     }
 }

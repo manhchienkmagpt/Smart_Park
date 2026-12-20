@@ -7,9 +7,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AccountCircle
@@ -28,7 +33,11 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,8 +45,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,7 +77,9 @@ import vn.atbm.park.feature.admin.AdminDestination
 import vn.atbm.park.feature.admin.adminGraph
 import vn.atbm.park.feature.auth.LoginDestination
 import vn.atbm.park.feature.auth.ProfileDestination
+import vn.atbm.park.feature.auth.ServerConnectDialog
 import vn.atbm.park.feature.auth.authGraph
+import vn.atbm.park.feature.auth.formatServerHost
 import vn.atbm.park.feature.auth.profileScreen
 import vn.atbm.park.feature.rides.RidesDestination
 import vn.atbm.park.feature.rides.ridesGraph
@@ -79,11 +93,17 @@ import vn.atbm.park.feature.wallet.walletScreen
 import kotlin.reflect.KClass
 
 @Composable
-fun ParkApp(viewModel: AppViewModel = hiltViewModel()) {
+fun ParkApp(
+    viewModel: AppViewModel = hiltViewModel(),
+    pendingConnectLink: String? = null,
+    onConsumeConnectLink: () -> Unit = {},
+) {
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
+    val currentServerUrl by viewModel.currentServerUrl.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val showMessage: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
+    var showServerDialog by rememberSaveable { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(session) {
         if (session is SessionState.SignedIn) viewModel.client.events().collect { kind ->
@@ -102,23 +122,144 @@ fun ParkApp(viewModel: AppViewModel = hiltViewModel()) {
         when (val s = session) {
             SessionState.Loading -> LoadingBox()
             SessionState.SignedOut -> AuthNavHost(viewModel.integrityWarning, showMessage)
-            is SessionState.Unavailable -> SessionUnavailable(s.message, viewModel::retry, viewModel::signOut)
-            is SessionState.SignedIn -> key(s.user.id) { MainNavHost(s.user, viewModel.integrityWarning, showMessage) }
+            is SessionState.Unavailable -> SessionUnavailable(
+                message = s.message,
+                serverUrl = currentServerUrl,
+                onRetry = viewModel::retry,
+                onChangeServer = { showServerDialog = true },
+                onSignOut = viewModel::signOut,
+            )
+            is SessionState.SignedIn -> key(s.user.id) {
+                MainNavHost(s.user, viewModel.integrityWarning, currentServerUrl, showMessage)
+            }
         }
         LucianToastHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 86.dp))
+    }
+
+    if (showServerDialog) {
+        ServerConnectDialog(
+            onDismiss = { showServerDialog = false },
+            onConnected = { url ->
+                showServerDialog = false
+                showMessage("Đã chuyển sang máy chủ ${formatServerHost(url)}")
+                viewModel.retry()
+            },
+        )
+    }
+
+    if (pendingConnectLink != null) {
+        DeepLinkConnectDialog(
+            rawLink = pendingConnectLink,
+            preview = remember(pendingConnectLink) { viewModel.parseConnectPreview(pendingConnectLink) },
+            onConfirm = { onDone -> viewModel.connectFromDeepLink(pendingConnectLink, onDone) },
+            onSuccess = { url ->
+                onConsumeConnectLink()
+                showMessage("Đã kết nối máy chủ ${formatServerHost(url)}")
+            },
+            onDismiss = onConsumeConnectLink,
+        )
     }
 }
 
 @Composable
-private fun SessionUnavailable(message: String, onRetry: () -> Unit, onSignOut: () -> Unit) {
+private fun DeepLinkConnectDialog(
+    rawLink: String,
+    preview: Result<String>,
+    onConfirm: ((Result<String>) -> Unit) -> Unit,
+    onSuccess: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var connecting by remember(rawLink) { mutableStateOf(false) }
+    var error by remember(rawLink) { mutableStateOf<String?>(null) }
+    val targetUrl = preview.getOrNull()
+
+    AlertDialog(
+        onDismissRequest = { if (!connecting) onDismiss() },
+        icon = { Icon(Icons.Filled.QrCodeScanner, contentDescription = null) },
+        title = { Text("Kết nối máy chủ mới?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (targetUrl != null) {
+                    Text("Bạn vừa quét liên kết chuyển máy chủ Smart Park sang:")
+                    Text(
+                        targetUrl,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        "Ứng dụng sẽ kiểm tra chứng chỉ HTTPS (CA ghim) trước khi lưu.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        preview.exceptionOrNull()?.message ?: "Liên kết kết nối máy chủ không hợp lệ.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (connecting) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.4.dp)
+                }
+                if (error != null) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            if (targetUrl != null) {
+                TextButton(
+                    enabled = !connecting,
+                    onClick = {
+                        connecting = true
+                        error = null
+                        onConfirm { result ->
+                            connecting = false
+                            result.fold(
+                                onSuccess = onSuccess,
+                                onFailure = { e -> error = e.message ?: "Không kết nối được máy chủ." },
+                            )
+                        }
+                    },
+                ) {
+                    Text("Xác nhận kết nối")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !connecting, onClick = onDismiss) { Text("Huỷ") }
+        },
+    )
+}
+
+@Composable
+private fun SessionUnavailable(
+    message: String,
+    serverUrl: String,
+    onRetry: () -> Unit,
+    onChangeServer: () -> Unit,
+    onSignOut: () -> Unit,
+) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            EmptyState("Chưa kết nối được máy chủ", message, Icons.Filled.CloudOff)
+            EmptyState(
+                "Chưa kết nối được máy chủ",
+                "$message\nMáy chủ hiện tại: ${formatServerHost(serverUrl)}",
+                Icons.Filled.CloudOff,
+            )
             PrimaryButton("Thử lại", onRetry)
+            OutlinedButton(
+                onClick = onChangeServer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) {
+                Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Quét QR đổi máy chủ")
+            }
             TextButton(onClick = onSignOut) { Text("Đăng nhập tài khoản khác") }
         }
     }
@@ -211,7 +352,7 @@ private fun bottomTabsFor(user: User): List<BottomTabItem> = buildList {
 }
 
 @Composable
-private fun MainNavHost(user: User, warning: String?, onMessage: (String) -> Unit) {
+private fun MainNavHost(user: User, warning: String?, serverUrl: String, onMessage: (String) -> Unit) {
     val navController = rememberNavController()
     val tabs = remember(user.id, user.role, user.permissions) { bottomTabsFor(user) }
     val lucianTabs = remember(tabs) {
@@ -238,7 +379,7 @@ private fun MainNavHost(user: User, warning: String?, onMessage: (String) -> Uni
             modifier = Modifier.weight(1f),
         ) {
             composable<HomeDestination> {
-                HomeScreen(user, warning) { target ->
+                HomeScreen(user, warning, serverUrl) { target ->
                     if (tabs.any { it.destination == target }) navigateTopLevel(target)
                     else navController.navigate(target)
                 }

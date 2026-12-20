@@ -4,6 +4,8 @@
 /demo/node_modules/
 infra/certs/
 infra/keys/
+infra/runtime/connect.json
+infra/runtime/connect.json.tmp
 *.pem
 *.key
 *.p12

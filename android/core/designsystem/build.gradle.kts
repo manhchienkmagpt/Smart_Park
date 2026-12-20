@@ -12,4 +12,8 @@ dependencies {
     implementation(libs.zxing.core)
     api(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mlkit.barcode)
 }

@@ -69,15 +69,17 @@ Sau khi khởi động dự án demo `park-evidence`, chạy `python -X utf8 dem
 - Chạy `python -X utf8 demo/main.py --run all` để ghi video kèm giả lập. Thêm `--no-emulator` nếu kiểm tra độc lập năm cơ chế backend.
 - Xem `docker compose ps`, `docker compose logs api nginx`, nhật ký audit và các khoản `REVIEW`. SSE hiện dùng một tiến trình FastAPI. Khi kết nối lại, ứng dụng tải dữ liệu REST để bù các sự kiện bị lỡ. Cần dùng kênh truyền sự kiện chung trước khi tăng số worker.
 
-## Mở Android trên Windows
+## Kết nối điện thoại khi đổi IP LAN (Android & iPhone)
 
-Nhấp đúp `Start-Android.cmd`. Máy cần Docker Desktop, Python, JDK 17, Android SDK và máy ảo park35. Lệnh khởi động môi trường chính, sử dụng lại park35 nếu đang mở, cài cập nhật APK và mở Web quản trị. Thêm `--no-browser` nếu không cần mở trình duyệt. Dữ liệu ứng dụng được giữ nguyên.
-
-## Cài Smart Park lên iPhone
-
-1. Dùng mạng Wi-Fi riêng tin cậy cho máy Windows và iPhone. Chạy `Start-SmartPark.cmd` ở thư mục gốc. Nếu máy có VPN hay nhiều card mạng, chỉ rõ địa chỉ Wi-Fi bằng `Start-SmartPark.cmd --ip 192.168.1.20`, thay IP ví dụ bằng IPv4 của máy. Script dùng stack chính, kiểm tra HTTPS và mở trang QR. Nếu IP thay đổi, script bổ sung IP vào chứng chỉ máy chủ, giữ nguyên CA. Chỉ cho phép cổng HTTPS của Smart Park trên mạng riêng khi cần. Không công khai cổng demo 18443.
-2. Chuyển riêng chứng chỉ công khai `infra/certs/ca.crt` sang điện thoại qua kênh tin cậy. Đối chiếu dấu vân tay SHA-256 với kết quả script. Không chia sẻ thư mục khóa riêng hay file .env. Cài hồ sơ trong Cài đặt, sau đó vào Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận, bật tin cậy cho ATBM Team8 Park Root CA. Chỉ tin cậy CA do bạn quản lý. Gỡ hồ sơ khi kết thúc thử nghiệm. Xem [hướng dẫn chứng chỉ của Apple](https://support.apple.com/en-us/102390).
-3. Quét QR hoặc nhập đường dẫn HTTPS mà script hiển thị trong Safari. Chọn Chia sẻ → Thêm vào Màn hình chính → Mở dưới dạng ứng dụng web. Xem [hướng dẫn Safari](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios).
-4. Dùng tài khoản chính trong .env. Chọn **Mua vé** trên trang chủ, mở **Vé của tôi** rồi chọn nhiều vé cùng chiều để hiện QR nhóm. Chọn **Trò chơi** để xếp hàng hoặc đặt lịch. Đăng nhập STAFF cổng hoặc trò chơi trên thiết bị thứ hai và cho phép camera khi quét. Cần kết nối mạng tới máy chủ khi sử dụng. Thông báo SSE hoạt động khi ứng dụng đang mở.
+1. Dùng mạng Wi-Fi riêng tin cậy cho máy chủ Windows và điện thoại. Nhấp đúp `Start-SmartPark.cmd` để khởi động toàn bộ stack và xuất mã QR. Nếu máy chủ đã chạy và chỉ vừa đổi Wi-Fi/IP, chạy lại `Start-SmartPark.cmd` sẽ tự động bỏ qua bước build Docker để cập nhật IP và xuất QR ngay (thêm `--build` khi cần build lại image). Nếu máy có VPN hay nhiều card mạng, chỉ rõ IPv4 Wi-Fi bằng `Start-SmartPark.cmd --ip 192.168.1.20`.
+2. Script tự kiểm tra `/api/v1/health` qua HTTPS; nếu IP mới chưa có trong SAN của `server.crt`, hệ thống tự gọi `init` với `PARK_EXTRA_IP` để ký lại chứng chỉ server mà **giữ nguyên Root CA (`infra/certs/ca.crt`)**, nạp lại Nginx, in mã QR ngay trên terminal và mở trang `https://localhost/install` (đồng thời cập nhật nút **QR điện thoại** trên Web Portal).
+3. **Trên Android (APK)**:
+   - Mở Smart Park → bấm **Quét QR** tại màn Đăng nhập, màn **Chưa kết nối được máy chủ** (tự khôi phục phiên sau khi đổi IP), hoặc **Tài khoản → Máy chủ kết nối** rồi quét mã QR chuẩn (`https://<IP>/app/`).
+   - Hoặc chọn tab **Camera Android** trên trang `/install` (`smartpark://connect?url=...&fp=...`) để quét bằng Camera mặc định của Android → Smart Park tự mở hộp thoại xác nhận trước khi kiểm tra chứng chỉ CA và lưu.
+   - Có thể nhập tay IP (`192.168.x.x`) hoặc bấm **Khôi phục mặc định** (`10.0.2.2`). App luôn yêu cầu HTTPS TLS 1.2/1.3 và đối chiếu Root CA ghim trong APK. Nếu xóa `infra/certs/` để tạo Root CA mới, cần build lại APK một lần.
+4. **Trên iPhone (PWA)**:
+   - Lần đầu, chuyển riêng chứng chỉ công khai `infra/certs/ca.crt` sang iPhone qua kênh tin cậy, đối chiếu dấu vân tay SHA-256 với kết quả script và bật tin cậy cho `ATBM Team8 Park Root CA` (Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận). Xem [hướng dẫn chứng chỉ của Apple](https://support.apple.com/en-us/102390).
+   - Quét QR chuẩn bằng Camera iPhone → mở Safari → Chia sẻ → Thêm vào Màn hình chính → Mở dưới dạng ứng dụng web. Xem [hướng dẫn Safari](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios).
+5. Dùng tài khoản chính trong `.env`. Nếu điện thoại không chạm tới cổng 443 trên LAN, kiểm tra Windows Firewall đã cho phép kết nối vào cổng HTTPS của Smart Park trên mạng Private (không mở cổng demo 18443).
 
 Chạy `python -X utf8 demo/test_mobile.py` và `python -X utf8 demo/test_mobile.py webkit` sau khi cài trình duyệt Playwright tương ứng. Kiểm thử cấu hình bằng `python -X utf8 demo/test_settings.py`. Các bài này chỉ ghi dữ liệu vào park-evidence.

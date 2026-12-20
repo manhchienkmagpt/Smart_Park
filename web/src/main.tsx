@@ -30,6 +30,9 @@ import {
   X,
   Plus,
   Menu,
+  QrCode,
+  Copy,
+  Check,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { api, login, refresh, stream, type RecordData as Row } from "./api";
@@ -1090,6 +1093,7 @@ function App() {
     [live, status] = useState(false),
     [message, note] = useState(""),
     [open, toggle] = useState(false),
+    [qrOpen, openQr] = useState(false),
     [loading, wait] = useState(true);
   const allowed =
     user?.role === "ADMIN"
@@ -1186,9 +1190,14 @@ function App() {
           <Logo />
           <h1>Đăng nhập</h1>
           <p>Cổng vận hành dành cho nhân viên và quản trị viên</p>
-          <a className="underline" href="/app/">
-            Mở ứng dụng khách tham quan
-          </a>
+          <div className="flex gap-4 flex-wrap">
+            <a className="underline" href="/app/">
+              Mở ứng dụng khách tham quan
+            </a>
+            <a className="underline" href="/install">
+              QR kết nối điện thoại
+            </a>
+          </div>
           <label>
             Email
             <input name="email" type="email" required autoComplete="username" />
@@ -1260,6 +1269,14 @@ function App() {
           </div>
           <div className="flex items-center gap-3">
             <small>{live ? "● Trực tuyến" : "Đang kết nối"}</small>
+            <button
+              aria-label="QR kết nối điện thoại"
+              title="Hiện mã QR kết nối điện thoại"
+              onClick={() => openQr(true)}
+            >
+              <QrCode size={16} />
+              QR điện thoại
+            </button>
             <button aria-label="Làm mới" onClick={reload}>
               <RefreshCw size={16} />
             </button>
@@ -1290,36 +1307,226 @@ function App() {
         ) : (
           <section>Liên hệ quản trị viên để nhận chốt trực.</section>
         )}
+        {qrOpen && (
+          <Dialog title="Kết nối điện thoại qua QR" close={() => openQr(false)}>
+            <ConnectQrPanel />
+          </Dialog>
+        )}
       </main>
     </C.Provider>
   );
 }
-function Install() {
-  const value = new URLSearchParams(location.search).get("url") || "";
-  const url = new URL(value, location.origin);
-  if (
-    url.protocol !== "https:" ||
-    url.pathname !== "/app/" ||
-    url.username ||
-    url.password ||
-    !/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(url.hostname)
-  )
+type ConnectInfo = {
+  server_url: string;
+  app_url: string;
+  deep_link: string;
+  ca_sha256?: string;
+  updated_at?: string;
+};
+
+function parseConnectInfo(rawUrl: string, rawFp = ""): ConnectInfo | null {
+  try {
+    const url = new URL(rawUrl, location.origin);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      !url.hostname ||
+      (url.pathname !== "/" && url.pathname !== "/app/" && url.pathname !== "/app")
+    ) {
+      return null;
+    }
+    const isIpv4 = /^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(url.hostname);
+    const isLanHost = /^[a-z0-9.-]+$/i.test(url.hostname);
+    if (!isIpv4 && !isLanHost) return null;
+    const fp = /^[0-9a-f]{64}$/i.test(rawFp.trim())
+      ? rawFp.trim().toLowerCase()
+      : "";
+    const server_url = `${url.origin}/`;
+    const app_url = `${url.origin}/app/`;
+    const params = new URLSearchParams({ url: server_url });
+    if (fp) params.set("fp", fp);
+    return {
+      server_url,
+      app_url,
+      deep_link: `smartpark://connect?${params.toString()}`,
+      ca_sha256: fp || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function ConnectQrPanel({
+  queryUrl,
+  queryFp,
+}: {
+  queryUrl?: string;
+  queryFp?: string;
+}) {
+  const [info, setInfo] = useState<ConnectInfo | null>(() =>
+    queryUrl ? parseConnectInfo(queryUrl, queryFp) : null,
+  );
+  const [status, setStatus] = useState<"loading" | "ready" | "invalid" | "missing">(
+    () =>
+      queryUrl
+        ? parseConnectInfo(queryUrl, queryFp)
+          ? "ready"
+          : "invalid"
+        : "loading",
+  );
+  const [mode, setMode] = useState<"universal" | "deeplink">("universal");
+  const [copied, setCopied] = useState(false);
+
+  const loadRuntime = () => {
+    setStatus("loading");
+    fetch("/connect-info.json", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.app_url) {
+          const parsed = parseConnectInfo(data.app_url, data.ca_sha256 || "");
+          if (parsed) {
+            setInfo({ ...parsed, updated_at: data.updated_at });
+            setStatus("ready");
+            return;
+          }
+        }
+        if (
+          location.hostname !== "localhost" &&
+          location.hostname !== "127.0.0.1"
+        ) {
+          const fallback = parseConnectInfo(location.origin + "/app/");
+          if (fallback) {
+            setInfo(fallback);
+            setStatus("ready");
+            return;
+          }
+        }
+        setInfo(null);
+        setStatus("missing");
+      })
+      .catch(() => {
+        setInfo(null);
+        setStatus("missing");
+      });
+  };
+
+  useEffect(() => {
+    if (!queryUrl) loadRuntime();
+  }, [queryUrl]);
+
+  if (status === "loading") {
+    return <p>Đang tải thông tin kết nối máy chủ…</p>;
+  }
+  if (status === "invalid") {
     return <p>Địa chỉ không hợp lệ</p>;
+  }
+  if (status === "missing" || !info) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p>
+          Chưa có địa chỉ IP LAN hiện tại. Hãy chạy{" "}
+          <code>Start-SmartPark.cmd</code> trên máy chủ để tự động cập nhật
+          chứng chỉ TLS cho IP mới và sinh mã QR.
+        </p>
+        <button type="button" className="primary" onClick={loadRuntime}>
+          <RefreshCw size={15} /> Kiểm tra lại
+        </button>
+      </div>
+    );
+  }
+
+  const qrValue = mode === "deeplink" ? info.deep_link : info.app_url;
+  const copyUrl = () => {
+    navigator.clipboard?.writeText(info.server_url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-3 items-center text-center">
+      <div className="flex gap-2 flex-wrap justify-center">
+        <button
+          type="button"
+          className={mode === "universal" ? "primary" : ""}
+          onClick={() => setMode("universal")}
+        >
+          QR chuẩn (App Android &amp; iPhone)
+        </button>
+        <button
+          type="button"
+          className={mode === "deeplink" ? "primary" : ""}
+          onClick={() => setMode("deeplink")}
+        >
+          Camera Android (Mở nhanh App)
+        </button>
+      </div>
+
+      <div
+        style={{
+          background: "#ffffff",
+          padding: 12,
+          borderRadius: 16,
+          border: "1px solid #e2e8f0",
+        }}
+      >
+        <QRCodeSVG value={qrValue} size={240} marginSize={4} />
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap justify-center">
+        <a href={info.app_url} className="underline">
+          {info.server_url}
+        </a>
+        <button type="button" onClick={copyUrl}>
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+          {copied ? "Đã chép" : "Sao chép"}
+        </button>
+      </div>
+
+      {info.ca_sha256 && (
+        <small style={{ wordBreak: "break-all", opacity: 0.85 }}>
+          CA SHA-256: <code>{info.ca_sha256}</code>
+        </small>
+      )}
+
+      {mode === "universal" ? (
+        <div style={{ textAlign: "left", width: "100%" }}>
+          <p>
+            <strong>Android (App Smart Park):</strong> Mở ứng dụng → bấm{" "}
+            <strong>Quét QR máy chủ</strong> (ở màn Đăng nhập, màn Mất kết nối
+            hoặc Tài khoản) rồi quét mã trên.
+          </p>
+          <p>
+            <strong>iPhone (Safari PWA):</strong> Quét bằng Camera iPhone → mở
+            Safari → Chia sẻ → Thêm vào Màn hình chính.
+          </p>
+        </div>
+      ) : (
+        <p style={{ textAlign: "left", width: "100%" }}>
+          <strong>Quét bằng ứng dụng Camera mặc định trên Android:</strong>{" "}
+          Điện thoại sẽ mở thẳng Smart Park và hiện hộp thoại xác nhận chuyển
+          sang máy chủ mới (tự kiểm tra dấu vân tay CA).
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Install() {
+  const params = new URLSearchParams(location.search);
+  const queryUrl = params.get("url") || undefined;
+  const queryFp = params.get("fp") || undefined;
   return (
     <div className="phone">
       <section>
         <Logo />
-        <h1>Cài trên iPhone</h1>
+        <h1>Kết nối điện thoại</h1>
         <p>
-          Kết nối cùng Wi-Fi. Kiểm tra đúng địa chỉ máy chủ bên dưới trước khi
-          mở.
+          Kết nối điện thoại cùng Wi-Fi với máy chủ. Kiểm tra đúng địa chỉ bên
+          dưới trước khi xác nhận.
         </p>
-        <QRCodeSVG value={url.href} size={260} marginSize={4} />
-        <a href={url.href}>{url.href}</a>
-        <p>
-          Trong Safari, chọn Chia sẻ → Thêm vào Màn hình chính → Mở dưới dạng
-          ứng dụng web.
-        </p>
+        <ConnectQrPanel queryUrl={queryUrl} queryFp={queryFp} />
       </section>
     </div>
   );

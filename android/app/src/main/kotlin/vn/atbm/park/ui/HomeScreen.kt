@@ -238,12 +238,13 @@ private fun quickActionsFor(user: User): List<QuickActionItem> = buildList {
 internal fun HomeScreen(
     user: User,
     warning: String?,
+    serverUrl: String = vn.atbm.park.core.network.BuildConfig.BASE_URL,
     onNavigate: (Any) -> Unit,
 ) {
     if (user.role==Role.ADMIN || user.assignedStationType=="COUNTER" || user.role==Role.STAFF && user.assignedStationType==null) {
         Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
             Text("Smart Park",style=MaterialTheme.typography.headlineMedium)
-            Text(if(user.role==Role.STAFF && user.assignedStationType==null) "Liên hệ quản trị viên để nhận chốt trực." else "Đăng nhập Web Portal để vận hành: "+vn.atbm.park.core.network.BuildConfig.BASE_URL)
+            Text(if(user.role==Role.STAFF && user.assignedStationType==null) "Liên hệ quản trị viên để nhận chốt trực." else "Đăng nhập Web Portal để vận hành: "+serverUrl)
             if(user.role==Role.ADMIN) androidx.compose.material3.Button(onClick={onNavigate(ScannerDestination)}){Text("Mở máy soát vé nhanh")}
         }
         return

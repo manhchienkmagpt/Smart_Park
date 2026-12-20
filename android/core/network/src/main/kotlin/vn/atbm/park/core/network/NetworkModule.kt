@@ -18,9 +18,14 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
+/** OkHttpClient nền: TLS 1.2/1.3 + CA pinning, không tự gắn Bearer token hay viết lại URL. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
-internal annotation class BaseClient
+annotation class BaseClient
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+internal annotation class DynamicClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,6 +37,9 @@ internal object NetworkModule {
         explicitNulls = false
         coerceInputValues = true
     }
+
+    @Provides @Singleton
+    fun serverConfigStore(impl: DataStoreServerConfigStore): ServerConfigStore = impl
 
     /** Client nền: TLS 1.2+/1.3, chỉ tin CA dự án, timeout hợp lý, log ẩn token. */
     @Provides @Singleton @BaseClient
@@ -58,13 +66,21 @@ internal object NetworkModule {
             .build()
     }
 
+    @Provides @Singleton @DynamicClient
+    fun dynamicClient(
+        @BaseClient base: OkHttpClient,
+        dynamicBaseUrl: DynamicBaseUrlInterceptor,
+    ): OkHttpClient = base.newBuilder()
+        .addInterceptor(dynamicBaseUrl)
+        .build()
+
     @Provides @Singleton
-    fun refreshApi(@BaseClient client: OkHttpClient, json: Json): RefreshApi =
+    fun refreshApi(@DynamicClient client: OkHttpClient, json: Json): RefreshApi =
         retrofit(client, json).create(RefreshApi::class.java)
 
     @Provides @Singleton
     fun apiClient(
-        @BaseClient base: OkHttpClient,
+        @DynamicClient base: OkHttpClient,
         authInterceptor: AuthInterceptor,
         authenticator: TokenAuthenticator,
     ): OkHttpClient = base.newBuilder()

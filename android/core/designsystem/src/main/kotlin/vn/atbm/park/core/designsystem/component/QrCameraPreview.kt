@@ -1,4 +1,4 @@
-package vn.atbm.park.feature.staff
+package vn.atbm.park.core.designsystem.component
 
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -21,16 +21,15 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 
-/** Xem trước camera và giải mã QR bằng ML Kit (xử lý trên máy, không gửi ảnh ra ngoài). */
+/** Xem trước camera và giải mã QR bằng ML Kit (xử lý hoàn toàn trên máy, không gửi ảnh ra ngoài). */
 @Composable
-internal fun QrCameraPreview(onQr: (String) -> Unit, modifier: Modifier = Modifier) {
+fun QrCameraPreview(onQr: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnQr by rememberUpdatedState(onQr)
     val previewView = remember { PreviewView(context) }
 
     DisposableEffect(lifecycleOwner) {
-        // Executor và scanner gắn với đúng một lần effect: tạo ở đây, đóng trong onDispose
         val executor = Executors.newSingleThreadExecutor()
         val scanner = BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
@@ -41,7 +40,6 @@ internal fun QrCameraPreview(onQr: (String) -> Unit, modifier: Modifier = Modifi
         var disposed = false
 
         providerFuture.addListener({
-            // Màn hình đã đóng trước khi camera sẵn sàng → không bind nữa
             if (disposed) return@addListener
             val cameraProvider = providerFuture.get().also { provider = it }
             val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
