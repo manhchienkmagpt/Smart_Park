@@ -24,7 +24,9 @@ for /f "delims=" %%S in ('docker compose ps --status running --services 2^>nul ^
 if "%FORCE_BUILD%"=="1" (
   docker compose up -d --build --wait nginx
 ) else if defined RUNNING (
-  echo May chu dang chay - cap nhat IP LAN va xuat ma QR...
+  echo May chu dang chay - cap nhat du lieu ngay hom nay, IP LAN va xuat ma QR...
+  docker compose exec -T api python -m app.scripts.seed >nul 2>&1
+  docker compose exec -T api python -m app.scripts.refresh_sample_live
 ) else (
   docker compose up -d --build --wait nginx
 )

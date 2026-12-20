@@ -9,6 +9,7 @@ services:
       PAYMENT_SIMULATION: "true"
       PARK_DEFAULT_OPEN: "00:00"
       PARK_DEFAULT_CLOSE: "23:59:59.999999"
+      REFRESH_SAMPLE_TODAY: "false"
     volumes:
       - ./backend/app:/app/app:ro
   nginx:

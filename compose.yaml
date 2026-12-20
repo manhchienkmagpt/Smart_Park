@@ -47,6 +47,7 @@ services:
       SMTP_PORT: "1025"
       QR_PRIVATE_KEY_PATH: /keys/qr_ed25519.pem
       RUN_SEED: "true"
+      REFRESH_SAMPLE_TODAY: "${REFRESH_SAMPLE_TODAY:-true}"
     volumes:
       - qrkeys:/keys
     depends_on:

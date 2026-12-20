@@ -180,6 +180,10 @@
   overflow: auto;
   padding-right: 10px;
 }
+.crowdTag {
+  font-size: 13px;
+  white-space: nowrap;
+}
 @media (max-width: 900px) {
   .reportGrid {
     grid-template-columns: minmax(0, 1fr);

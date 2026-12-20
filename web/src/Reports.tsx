@@ -229,6 +229,15 @@ function Split({
   );
 }
 
+const crowdMeta: Record<
+  string,
+  { label: string; color: string; rank: number }
+> = {
+  HIGH: { label: "Đang đông", color: "#d26f62", rank: 3 },
+  MEDIUM: { label: "Vừa phải", color: "#e8a04b", rank: 2 },
+  LOW: { label: "Đang vắng", color: "#08766b", rank: 1 },
+};
+
 export function Reports({
   report,
   stats,
@@ -240,7 +249,17 @@ export function Reports({
 }) {
   if (!report?.daily) return <p>Đang tải thống kê…</p>;
   const { daily, totals } = report,
-    queues = [...rides].sort((a, b) => b.waiting_count - a.waiting_count);
+    openRides = rides.filter((r) => r.status === "OPEN"),
+    highCrowd = openRides.filter((r) => r.crowd_level === "HIGH").length,
+    sortedRides = [...rides].sort((a, b) => {
+      if (a.status !== "OPEN" && b.status === "OPEN") return 1;
+      if (a.status === "OPEN" && b.status !== "OPEN") return -1;
+      return (
+        (crowdMeta[b.crowd_level]?.rank || 0) -
+          (crowdMeta[a.crowd_level]?.rank || 0) ||
+        String(a.name).localeCompare(String(b.name), "vi")
+      );
+    });
   return (
     <>
       <div className="reportLive">
@@ -249,7 +268,7 @@ export function Reports({
           <b>{stats.visitors_in_park_now}</b> khách trong công viên
         </span>
         <span>
-          <b>{stats.waiting_in_queues}</b> khách đang chờ
+          <b>{highCrowd}</b> trò đang đông
         </span>
         <span>
           <b>{stats.rides_open}</b> trò đang mở
@@ -283,18 +302,29 @@ export function Reports({
           ))}
         </section>
         <section>
-          <h2>Hàng chờ hiện tại</h2>
+          <h2>Tình trạng trò chơi hiện tại</h2>
           <div className="queueLines">
-            {queues.map((r) => (
-              <div className="statLine" key={r.id}>
-                <span>{r.name}</span>
-                <progress
-                  max={queues[0].waiting_count || 1}
-                  value={r.waiting_count}
-                />
-                <b>{r.waiting_count} khách</b>
-              </div>
-            ))}
+            {sortedRides.map((r) => {
+              const closed = r.status !== "OPEN";
+              const info = closed
+                ? {
+                    label: r.status === "MAINTENANCE" ? "Bảo trì" : "Tạm đóng",
+                    color: "#94a3b8",
+                  }
+                : crowdMeta[r.crowd_level] || crowdMeta.LOW;
+              return (
+                <div className="statLine" key={r.id}>
+                  <i style={{ background: info.color }} />
+                  <span>
+                    {r.name}
+                    {r.requires_booking ? " · Suất cố định" : ""}
+                  </span>
+                  <b className="crowdTag" style={{ color: info.color }}>
+                    {info.label}
+                  </b>
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>
