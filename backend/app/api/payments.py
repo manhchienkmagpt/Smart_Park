@@ -1,5 +1,6 @@
 import hmac
 import json
+import re
 import secrets
 from datetime import datetime
 from typing import Annotated, Literal
@@ -571,6 +572,132 @@ async def receive(db, provider, data, sig="", raw="", simulation_actor=None):
     result = await pay.complete(db, i, str(tx), simulation_actor)
     await db.commit()
     return result
+
+
+def _normalize_account(val: object) -> str:
+    return re.sub(r"[\s\-._]", "", str(val or "")).upper()
+
+
+def _verify_sepay_auth(auth_header: str, expected_secret: str) -> bool:
+    if not expected_secret or not auth_header:
+        return False
+    parts = auth_header.strip().split(None, 1)
+    if len(parts) != 2:
+        return False
+    scheme, token = parts[0].lower(), parts[1].strip()
+    if scheme not in ("apikey", "bearer") or not token:
+        return False
+    return hmac.compare_digest(token, expected_secret)
+
+
+def _extract_sepay_ref(data: dict, prefix: str) -> str | None:
+    escaped = re.escape(prefix or "SPK")
+    strict = re.compile(rf"\b{escaped}[0-9A-F]{{12}}\b", re.IGNORECASE)
+    loose = re.compile(rf"{escaped}[0-9A-F]{{12}}", re.IGNORECASE)
+    fields = [str(data.get(k) or "") for k in ("code", "content", "description")]
+    for pattern in (strict, loose):
+        for text in fields:
+            if m := pattern.search(text):
+                return m.group(0).upper()
+    return None
+
+
+@router.post("/payments/webhooks/sepay")
+async def sepay_webhook(request: Request, db: DB):
+    """Nhận webhook biến động số dư từ SePay (xác thực `Authorization: Apikey <webhook_secret>`)."""
+    try:
+        raw = (await request.body()).decode("utf-8")
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError("Payload phải là JSON object")
+    except ValueError as exc:
+        raise AppError(400, "INVALID", "Dữ liệu không hợp lệ") from exc
+
+    dest = await destination(db)
+    c = (
+        await db.get(PaymentChannel, dest.channel_id)
+        if dest
+        else await db.scalar(
+            select(PaymentChannel)
+            .where(
+                PaymentChannel.provider == "BANK_VIETQR",
+                PaymentChannel.is_active,
+                PaymentChannel.deleted_at.is_(None),
+            )
+            .order_by(PaymentChannel.id)
+        )
+    )
+    if not c or c.deleted_at or not c.is_active:
+        audit(db, "WEBHOOK_REJECTED", provider="sepay", reason="channel_inactive")
+        await db.commit()
+        raise AppError(403, "WEBHOOK_DENIED", "Kênh VietQR chưa bật")
+
+    expected_key = decrypt(c).get("webhook_secret", "")
+    if not _verify_sepay_auth(request.headers.get("Authorization", ""), expected_key):
+        audit(db, "WEBHOOK_REJECTED", provider="sepay", reason="bad_key")
+        await db.commit()
+        raise AppError(403, "WEBHOOK_DENIED", "Sai khóa xác thực webhook")
+
+    if str(data.get("transferType") or "").lower() != "in":
+        return {"success": True, "ignored": "not_incoming"}
+
+    expected_acc = _normalize_account(c.account_number)
+    got_accs = [
+        a
+        for a in (
+            _normalize_account(data.get("accountNumber")),
+            _normalize_account(data.get("subAccount")),
+        )
+        if a
+    ]
+    if expected_acc and got_accs and expected_acc not in got_accs:
+        audit(db, "WEBHOOK_IGNORED", provider="sepay", reason="account_mismatch")
+        await db.commit()
+        return {"success": True, "ignored": "account_mismatch"}
+
+    ref = _extract_sepay_ref(data, c.transfer_prefix)
+    if not ref:
+        return {"success": True, "ignored": "no_reference"}
+
+    try:
+        i = await pay.lock_intent(db, ref=ref)
+    except AppError:
+        audit(db, "WEBHOOK_IGNORED", provider="sepay", reason="intent_not_found", ref=ref)
+        await db.commit()
+        return {"success": True, "ignored": "intent_not_found"}
+
+    if i.channel_id != c.id or i.linked_method_id:
+        audit(db, "WEBHOOK_IGNORED", provider="sepay", reason="channel_mismatch", intent_id=i.id)
+        await db.commit()
+        return {"success": True, "ignored": "channel_mismatch"}
+
+    try:
+        transfer_amount = int(round(float(data.get("transferAmount", 0))))
+    except (ValueError, TypeError) as exc:
+        raise AppError(400, "INVALID", "Số tiền giao dịch không hợp lệ") from exc
+
+    if transfer_amount != i.amount:
+        audit(
+            db,
+            "WEBHOOK_AMOUNT_MISMATCH",
+            provider="sepay",
+            intent_id=i.id,
+            expected=i.amount,
+            received=transfer_amount,
+        )
+        await db.commit()
+        return {"success": True, "ignored": "amount_mismatch"}
+
+    raw_tx = data.get("id")
+    if raw_tx is None or not str(raw_tx).strip():
+        raw_tx = data.get("referenceCode")
+    if raw_tx is None or not str(raw_tx).strip():
+        raise AppError(400, "INVALID", "Thiếu mã giao dịch SePay")
+    tx_id = f"SEPAY-{str(raw_tx).strip()}"
+
+    result = await pay.complete(db, i, tx_id)
+    await db.commit()
+    return {"success": True, "intent_id": i.id, "status": result["status"]}
 
 
 @router.post("/payments/webhooks/{provider}")

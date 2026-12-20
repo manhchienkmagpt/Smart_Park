@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import ipaddress
 import json
+import re
 import socket
 import ssl
 import subprocess
@@ -86,13 +87,15 @@ def ca_sha256_hex(ca_path: Path) -> str:
     return hashlib.sha256(der).hexdigest()
 
 
-def build_connect_info(ip: str, port: int, ca_fp: str) -> dict[str, object]:
+def build_connect_info(
+    ip: str, port: int, ca_fp: str, tunnel_url: str | None = None
+) -> dict[str, object]:
     server_url = format_origin(ip, port)
     app_url = f"{server_url}app/"
     deep_link = "smartpark://connect?" + urllib.parse.urlencode(
         {"url": server_url, "fp": ca_fp}
     )
-    return {
+    info: dict[str, object] = {
         "server_url": server_url,
         "app_url": app_url,
         "deep_link": deep_link,
@@ -104,6 +107,45 @@ def build_connect_info(ip: str, port: int, ca_fp: str) -> dict[str, object]:
         .isoformat()
         .replace("+00:00", "Z"),
     }
+    if tunnel_url:
+        clean = tunnel_url.rstrip("/")
+        info["tunnel_url"] = clean
+        info["sepay_webhook_url"] = f"{clean}/api/v1/payments/webhooks/sepay"
+    return info
+
+
+_TRYCLOUDFLARE_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com", re.IGNORECASE)
+
+
+def detect_tunnel_url(wait_seconds: int = 12) -> str | None:
+    """Read the public HTTPS Quick Tunnel URL from the cloudflared container logs."""
+    deadline = time.monotonic() + max(0, wait_seconds)
+    while True:
+        try:
+            running = subprocess.run(
+                ["docker", "compose", "--profile", "tunnel", "ps", "--status", "running", "--services"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if running.returncode != 0 or "tunnel" not in running.stdout.splitlines():
+                return None
+            logs = subprocess.run(
+                ["docker", "compose", "--profile", "tunnel", "logs", "--no-color", "--tail", "150", "tunnel"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            matches = _TRYCLOUDFLARE_RE.findall(logs.stdout + "\n" + logs.stderr)
+            if matches:
+                return matches[-1].lower()
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(1)
 
 
 def _needs_san_update(exc: urllib.error.URLError) -> bool:
@@ -174,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ip", help="Chọn thủ công địa chỉ IPv4 LAN (vd. 192.168.1.20)")
     parser.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+    parser.add_argument("--no-tunnel", action="store_true", help="Bỏ qua kiểm tra Cloudflare Tunnel")
     parser.add_argument("--build", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--no-pause", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
@@ -194,12 +237,14 @@ def main(argv: list[str] | None = None) -> int:
     ensure_tls_and_health(ip, port, ca_path)
 
     ca_fp = ca_sha256_hex(ca_path)
-    info = build_connect_info(ip, port, ca_fp)
+    tunnel_url = None if args.no_tunnel else detect_tunnel_url(wait_seconds=12)
+    info = build_connect_info(ip, port, ca_fp, tunnel_url=tunnel_url)
     write_runtime_info(info)
 
     server_url = str(info["server_url"])
     app_url = str(info["app_url"])
     deep_link = str(info["deep_link"])
+    sepay_url = str(info["sepay_webhook_url"]) if "sepay_webhook_url" in info else None
     qr_payload = deep_link if args.deeplink else app_url
     qr_label = (
         "QR Deep Link (quét bằng Camera Android)"
@@ -218,6 +263,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Máy chủ (Android/API): {server_url}")
     print(f"  Ứng dụng Web (iPhone): {app_url}")
     print(f"  CA SHA-256           : {ca_fp}")
+    if sepay_url:
+        print(f"  SePay Webhook (HTTPS): {sepay_url}")
     others = [cand for cand in list_private_lan_ips() if cand != ip]
     if others:
         print(f"  IP khác trên máy     : {', '.join(others)} (dùng --ip <IP> nếu đổi card mạng)")
@@ -227,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
     print(render_terminal_qr(qr_payload, border=2, invert=True))
     print()
     print(f"  Trang QR trình duyệt : {install_url}")
+    if sepay_url:
+        print("  SePay: Dán URL Webhook trên vào my.sepay.vn (Chứng thực: API Key = Webhook secret)")
     print("  Mẹo: Khi đổi Wi-Fi/IP, chạy lại Start-SmartPark.cmd (thêm --build nếu muốn build lại Docker)")
     print("=" * 64)
 

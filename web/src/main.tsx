@@ -1902,6 +1902,84 @@ function Settlement() {
           />
         )}
       </section>
+      <SepayWebhookBox
+        vietqr={rows.find((r) => r.provider === "BANK_VIETQR")}
+        onConfigure={(r) => configure(r)}
+      />
     </>
+  );
+}
+
+function SepayWebhookBox({
+  vietqr,
+  onConfigure,
+}: {
+  vietqr?: Row;
+  onConfigure: (r: Row) => void;
+}) {
+  const [webhookUrl, setWebhookUrl] = useState<string>("");
+  const [copied, setCopied] = useState(false);
+
+  const loadInfo = () => {
+    fetch("/connect-info.json", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setWebhookUrl(d?.sepay_webhook_url || ""))
+      .catch(() => setWebhookUrl(""));
+  };
+
+  useEffect(loadInfo, []);
+
+  const hasSecret = Boolean(vietqr?.configured?.webhook_secret);
+  const copy = () => {
+    if (!webhookUrl) return;
+    navigator.clipboard?.writeText(webhookUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  return (
+    <section>
+      <div className="row">
+        <h2>Tự động cộng tiền VietQR (SePay Webhook)</h2>
+        <div className="flex gap-2 flex-wrap">
+          {vietqr?.id && (
+            <button onClick={() => onConfigure(vietqr)}>
+              {hasSecret ? "Đổi API Key SePay" : "Đặt API Key SePay"}
+            </button>
+          )}
+          <button onClick={loadInfo}>
+            <RefreshCw size={15} /> Làm mới URL
+          </button>
+        </div>
+      </div>
+      <p>
+        Trạng thái khóa API Key:{" "}
+        <strong>{hasSecret ? "Đã cấu hình" : "Chưa đặt (bấm Đặt API Key SePay)"}</strong>
+      </p>
+      {webhookUrl ? (
+        <div className="row">
+          <code style={{ wordBreak: "break-all" }}>{webhookUrl}</code>
+          <button className="primary" onClick={copy}>
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? "Đã chép" : "Sao chép URL"}
+          </button>
+        </div>
+      ) : (
+        <p>
+          Chưa phát hiện Cloudflare Quick Tunnel. Chạy{" "}
+          <code>Start-SmartPark.cmd</code> (có Internet) để sinh URL HTTPS nhận
+          webhook SePay — Tunnel chỉ mở duy nhất đường dẫn{" "}
+          <code>/api/v1/payments/webhooks/</code>.
+        </p>
+      )}
+      <p>
+        Cấu hình trên <strong>my.sepay.vn → Tích hợp Webhooks</strong>: dán URL
+        trên, chọn <strong>Kiểu chứng thực: API Key</strong> trùng với{" "}
+        <code>Webhook secret</code> vừa đặt, sự kiện <strong>Chỉ tiền vào</strong>
+        . Khi khách quét VietQR chuyển đúng số tiền và nội dung{" "}
+        <code>SPK…</code>, ví sẽ tự cộng ngay sau vài giây.
+      </p>
+    </section>
   );
 }

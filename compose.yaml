@@ -87,6 +87,21 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  # Cloudflare Quick Tunnel (miễn phí): CHỈ nối tới cổng nội bộ nginx:8081 (duy nhất webhook thanh toán)
+  tunnel:
+    profiles: ["tunnel"]
+    build: ./infra/tunnel
+    image: park-tunnel:1.0
+    restart: unless-stopped
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - http://nginx:8081
+    depends_on:
+      nginx:
+        condition: service_started
+
   # docker compose --profile test run --rm tests
   tests:
     profiles: ["test"]

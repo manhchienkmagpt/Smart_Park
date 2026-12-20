@@ -43,8 +43,21 @@ Mở **Thanh toán** trên Web bằng tài khoản quản trị. Trong **Tài kh
 
 Đặt `PAYMENT_PUBLIC_URL` thành địa chỉ gốc HTTPS công khai cho hai Sandbox. Cổng trả trình duyệt về `/payment-result`. Backend chỉ chấp nhận xác nhận đã ký từ cổng hoặc thao tác đối soát đúng quyền. Không dùng khóa Sandbox với sổ giao dịch thực. Phiên bản này chưa kết nối merchant production.
 
-### Webhook ngân hàng
+### Webhook ngân hàng & Tự động cộng tiền qua SePay
 
+#### 1. Tự động cộng tiền VietQR qua SePay (khuyên dùng)
+- Khi chạy `Start-SmartPark.cmd` (có Internet), hệ thống tự khởi động thêm container `tunnel` (Cloudflare Quick Tunnel) chỉ nối vào cổng nội bộ `nginx:8081` — **chỉ mở duy nhất đường dẫn `/api/v1/payments/webhooks/`**, mọi route khác (Web Portal, API người dùng, Swagger) đều chặn `404`.
+- URL webhook công khai dạng `https://<random>.trycloudflare.com/api/v1/payments/webhooks/sepay` được in trực tiếp ra Terminal và hiển thị sẵn (kèm nút sao chép) trong mục **Thanh toán → Tự động cộng tiền VietQR (SePay Webhook)** trên Web Portal.
+- Cấu hình trong **Web Portal → Thanh toán**:
+  1. Thiết lập tài khoản ngân hàng thụ hưởng và bật **Chuyển khoản ngân hàng (VietQR)**.
+  2. Bấm **Đặt API Key SePay** (hoặc **Nâng cao** của kênh VietQR) để lưu `webhook_secret` (mã hóa AES-GCM trong DB).
+- Cấu hình trên **my.sepay.vn → Tích hợp Webhooks → Thêm Webhook**:
+  1. Dán URL `.../api/v1/payments/webhooks/sepay`.
+  2. Kiểu chứng thực: **API Key**, điền đúng giá trị `webhook_secret` đã đặt (SePay gửi `Authorization: Apikey <secret>`).
+  3. Sự kiện: **Chỉ tiền vào**.
+- Khi khách quét VietQR chuyển đúng số tiền và nội dung `SPK...`, hệ thống tự xác thực khóa, đối khớp số tài khoản + số tiền, chống trùng giao dịch (`SEPAY-<id>`), tự động cộng ví (hoặc phát hành vé) và đẩy thông báo SSE lên điện thoại ngay lập tức. *(Nếu muốn tắt Tunnel khi chạy hoàn toàn offline, dùng `Start-SmartPark.cmd --no-tunnel`.)*
+
+#### 2. Webhook ngân hàng tùy chỉnh (`/api/v1/payments/webhooks/bank_vietqr`)
 Gửi POST tới `/api/v1/payments/webhooks/bank_vietqr` với JSON UTF-8. Header `X-Signature` là HMAC-SHA256 dạng hex trên nguyên văn body bằng webhook secret của kênh. Nếu dịch vụ biến động số dư có định dạng khác, cần chuyển đổi tại hệ thống tích hợp đã xác minh nguồn.
 
 ```json
