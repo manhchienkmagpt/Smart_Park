@@ -1,5 +1,7 @@
 package vn.atbm.park.core.designsystem.component
 
+import android.content.Context
+import android.net.Uri
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -20,6 +22,34 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+
+/** Giải mã QR trực tiếp từ ảnh trong thư viện bằng ML Kit (xử lý hoàn toàn trên máy). */
+fun decodeQrFromImageUri(
+    context: Context,
+    uri: Uri,
+    onResult: (Result<String>) -> Unit,
+) {
+    val image = runCatching { InputImage.fromFilePath(context, uri) }.getOrElse {
+        onResult(Result.failure(IllegalArgumentException("Không mở được ảnh đã chọn.")))
+        return
+    }
+    val scanner = BarcodeScanning.getClient(
+        BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+    )
+    scanner.process(image)
+        .addOnSuccessListener { codes ->
+            val raw = codes.firstNotNullOfOrNull { it.rawValue }
+            if (raw.isNullOrBlank()) {
+                onResult(Result.failure(IllegalArgumentException("Không tìm thấy mã QR trong ảnh đã chọn.")))
+            } else {
+                onResult(Result.success(raw))
+            }
+        }
+        .addOnFailureListener {
+            onResult(Result.failure(IllegalArgumentException("Không thể đọc mã QR từ ảnh này.")))
+        }
+        .addOnCompleteListener { scanner.close() }
+}
 
 /** Xem trước camera và giải mã QR bằng ML Kit (xử lý hoàn toàn trên máy, không gửi ảnh ra ngoài). */
 @Composable

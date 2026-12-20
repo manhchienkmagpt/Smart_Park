@@ -24,16 +24,20 @@ async def _setup(client):
 async def test_replay_same_qr_rejected(client):
     visitor, staff, ticket, token = await _setup(client)
     assert (await scan(client, staff, token, "CHECK_IN"))["accepted"] is True
-    # Check-out bằng chính QR cũ (đã chụp lại) → bị chặn do jti đã dùng
-    res = await scan(client, staff, token, "CHECK_OUT")
+    # Quét lại chính QR cũ (đã chụp lại) → bị chặn do jti đã dùng
+    res = await scan(client, staff, token, "CHECK_IN")
     assert res["accepted"] is False and res["code"] == "REPLAY"
+    # Ngay cả QR mới ký lại cho vé đã vào cổng cũng bị từ chối ALREADY_USED
+    fresh, _ = get_qr_signer().issue("TICKET", ticket["id"], visitor.id)
+    res2 = await scan(client, staff, fresh, "CHECK_IN")
+    assert res2["accepted"] is False and res2["code"] == "ALREADY_USED"
 
 
 async def test_concurrent_replay_only_one_succeeds(client):
     _, staff, _, token = await _setup(client)
     results = await asyncio.gather(*[scan(client, staff, token, "CHECK_IN") for _ in range(5)])
     assert sum(r["accepted"] for r in results) == 1
-    assert {r["code"] for r in results if not r["accepted"]} <= {"REPLAY", "INVALID_STATE"}
+    assert {r["code"] for r in results if not r["accepted"]} <= {"REPLAY", "ALREADY_USED", "INVALID_STATE"}
 
 
 async def test_tampered_payload_rejected(client):
@@ -81,12 +85,12 @@ async def test_qr_uid_mismatch_rejected(client):
 
 async def test_rejected_scan_does_not_consume_nonce_and_is_audited(client):
     visitor, staff, ticket, token = await _setup(client)
-    # Check-out trước khi check-in → bị từ chối, nhưng QR vẫn dùng được để check-in
-    res = await scan(client, staff, token, "CHECK_OUT")
-    assert res["accepted"] is False and res["code"] == "INVALID_STATE"
-    assert (await scan(client, staff, token, "CHECK_IN"))["accepted"] is True
     admin = await account(client, role="ADMIN")
+    # Quét nhầm QR vé cổng ở chốt trò chơi → bị từ chối WRONG_TYPE, nhưng nonce không bị tiêu thụ
+    res = await scan(client, admin, token, "RIDE", ride_id=1)
+    assert res["accepted"] is False and res["code"] == "WRONG_TYPE"
+    assert (await scan(client, staff, token, "CHECK_IN"))["accepted"] is True
     logs = (
         await client.get(f"{API}/admin/audit-logs?action=QR_SCAN_REJECTED", headers=admin.headers)
     ).json()
-    assert logs and logs[0]["detail"]["reason"] == "INVALID_STATE"
+    assert logs and logs[0]["detail"]["reason"] == "WRONG_TYPE"

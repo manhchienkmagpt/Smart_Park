@@ -191,6 +191,12 @@ interface ParkApi {
     @POST("api/v1/staff/rides/{id}/call-next")
     suspend fun callNext(@Path("id") id: Long): QueueCallDto
 
+    @PATCH("api/v1/staff/rides/{id}/crowd-level")
+    suspend fun updateCrowdLevel(
+        @Path("id") id: Long,
+        @Body body: CrowdLevelRequest,
+    ): RideDto
+
     // ---- Quản trị
     @GET("api/v1/admin/stats") suspend fun stats(): StatsDto
 

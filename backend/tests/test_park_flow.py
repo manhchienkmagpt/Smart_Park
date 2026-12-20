@@ -77,12 +77,17 @@ async def test_full_visit_flow(client):
     res = await scan(client, operator, qqr["qr_token"], "RIDE", ride_id)
     assert res["accepted"] is True, res
 
-    # Check-out
-    qr = (await client.get(f"{API}/tickets/{ticket['id']}/qr", headers=visitor.headers)).json()
-    res = await scan(client, staff, qr["qr_token"], "CHECK_OUT")
-    assert res["accepted"] is True
+    # Sau khi check-in 1 lần: không cấp lại QR cổng và không hỗ trợ check-out/ra tạm
+    qr_after = await client.get(f"{API}/tickets/{ticket['id']}/qr", headers=visitor.headers)
+    assert qr_after.status_code == 409
+    bad_checkout = await client.post(
+        f"{API}/staff/scan",
+        json={"qr_token": qr["qr_token"], "action": "CHECK_OUT"},
+        headers=staff.headers,
+    )
+    assert bad_checkout.status_code == 422
     t = (await client.get(f"{API}/tickets/{ticket['id']}", headers=visitor.headers)).json()
-    assert t["status"] == "CHECKED_OUT"
+    assert t["status"] == "CHECKED_IN"
 
     # Lịch sử giao dịch đầy đủ, mới nhất trước
     txs = (await client.get(f"{API}/wallet/transactions", headers=visitor.headers)).json()

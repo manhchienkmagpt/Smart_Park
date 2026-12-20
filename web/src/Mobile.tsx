@@ -44,8 +44,9 @@ const states: Row = {
   CANCELLED: "Đã hủy",
   BOOKED: "Đã đặt",
   USED: "Đã chơi",
-  CALLED: "Đã gọi · đến ngay",
+  CALLED: "Sẵn sàng vào chơi",
   WAITING: "Đang chờ",
+  RIDDEN: "Đã chơi",
   PENDING: "Đang chờ thanh toán",
   AWAITING_CONFIRM: "Chờ OTP",
   EXPIRED: "Hết hạn",
@@ -55,6 +56,11 @@ const states: Row = {
   OPEN: "Đang mở",
   MAINTENANCE: "Bảo trì",
   CLOSED: "Đóng cửa",
+};
+const crowdLabels: Record<string, string> = {
+  LOW: "Đang vắng",
+  MEDIUM: "Vừa phải",
+  HIGH: "Đang đông",
 };
 function useData(path: string, init: any = []) {
   const { version, error } = useContext(M);
@@ -471,37 +477,42 @@ function Tickets() {
                 {t.visit_date} · {states[t.status]} · VIP{" "}
                 {t.fast_pass_remaining}
               </p>
-              {["ISSUED", "TEMP_OUT", "CHECKED_IN"].includes(t.status) && (
+              {t.status === "CHECKED_IN" && (
+                <p>Đã vào cổng · Hợp lệ chơi các trò hôm nay</p>
+              )}
+              {t.status === "ISSUED" && (
                 <div className="row">
-                  <label className="row">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(t.id)}
-                      onChange={(e) =>
-                        pick(
-                          e.target.checked
-                            ? [...selected, t.id]
-                            : selected.filter((i) => i !== t.id),
-                        )
-                      }
-                    />
-                    Nhóm
-                  </label>
-                  <button
-                    onClick={() => show({ path: "/tickets/" + t.id + "/qr" })}
-                  >
-                    Mở QR
-                  </button>
-                  {t.status === "ISSUED" && (
-                    <button
-                      onClick={() =>
-                        confirm("Hủy vé này?") &&
-                        run("/tickets/" + t.id + "/cancel")
-                      }
-                    >
-                      Hủy vé
-                    </button>
+                  {t.visit_date === today() && (
+                    <>
+                      <label className="row">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(t.id)}
+                          onChange={(e) =>
+                            pick(
+                              e.target.checked
+                                ? [...selected, t.id]
+                                : selected.filter((i) => i !== t.id),
+                            )
+                          }
+                        />
+                        Nhóm
+                      </label>
+                      <button
+                        onClick={() => show({ path: "/tickets/" + t.id + "/qr" })}
+                      >
+                        Mở QR vào cổng
+                      </button>
+                    </>
                   )}
+                  <button
+                    onClick={() =>
+                      confirm("Hủy vé này?") &&
+                      run("/tickets/" + t.id + "/cancel")
+                    }
+                  >
+                    Hủy vé
+                  </button>
                 </div>
               )}
             </section>
@@ -512,37 +523,55 @@ function Tickets() {
   );
 }
 function Rides() {
-  const { user, go, page, target } = useContext(M),
+  const { user, go, page, target, show, run, ok, reload } = useContext(M),
     visitor = user.role === "VISITOR";
   const [query, search] = useState(typeof target === "string" ? target : ""),
     [filter, filterBy] = useState(0);
   const rides: Row[] = useData("/rides"),
     bookings: Row[] = useData(visitor && page === 7 ? "/bookings" : ""),
-    queue: Row[] = useData(visitor && page === 7 ? "/queue" : "");
+    queue: Row[] = useData(visitor && page === 7 ? "/queue" : ""),
+    wallet: Row = useData(visitor ? "/wallet" : "", { balance: 0 });
   const [ride, set] = useState<Row | null>(
       typeof target === "object" ? target : null,
     ),
-    [day, date] = useState(today());
+    [day, date] = useState(today()),
+    [size, setSize] = useState(1),
+    [vip, setVip] = useState(false),
+    [slotId, setSlotId] = useState(""),
+    [busy, setBusy] = useState(false),
+    [issue, setIssue] = useState("");
   const slots: Row[] = useData(
-    ride ? "/rides/" + ride.id + "/slots?day=" + day : "",
+    ride && ride.requires_booking
+      ? "/rides/" + ride.id + "/slots?day=" + day
+      : "",
   );
-  const { show, run, ok } = useContext(M);
+  const openRide = (r: Row) => {
+    set(r);
+    setSize(1);
+    setVip(false);
+    setSlotId("");
+    setIssue("");
+  };
+  const activePasses = queue.filter((q) =>
+    ["CALLED", "WAITING", "RIDDEN", "NO_SHOW"].includes(q.status),
+  );
   return (
     <>
       {page === 7 ? (
         <>
           <p>
-            {queue.length} hàng chờ • {bookings.length} lịch đặt
+            {activePasses.length} vé lượt chơi • {bookings.length} lịch đặt
           </p>
-          {!queue.length && !bookings.length && (
+          {!activePasses.length && !bookings.length && (
             <section className="empty">
               <CalendarDays />
               <h2>Chưa có lượt chơi</h2>
               <button onClick={() => go(2)}>Xem trò chơi</button>
             </section>
           )}
-          {[...queue, ...bookings].map((b) => {
+          {[...activePasses, ...bookings].map((b) => {
             const path = (b.slot_id ? "/bookings/" : "/queue/") + b.id;
+            const isWalkUp = !b.slot_id && b.entry_mode === "WALK_UP";
             return (
               <section key={path}>
                 <b>
@@ -551,21 +580,11 @@ function Rides() {
                 <p>
                   {b.start_at
                     ? time(b.start_at)
-                    : b.position
-                      ? "Vị trí " + b.position
-                      : ""}{" "}
+                    : isWalkUp
+                      ? "Vé lượt dùng trong ngày hôm nay"
+                      : "Lượt chơi hôm nay"}{" "}
                   · {b.party_size} người
                 </p>
-                {b.status === "CALLED" && (
-                  <p>
-                    Đến trong 10 phút. Bỏ lượt sẽ mất phí hoặc lượt VIP.{" "}
-                    <Countdown
-                      until={new Date(
-                        Date.parse(b.called_at) + 600000,
-                      ).toISOString()}
-                    />
-                  </p>
-                )}
                 <div className="row">
                   {["BOOKED", "CALLED"].includes(b.status) && (
                     <button onClick={() => show({ path: path + "/qr" })}>
@@ -576,9 +595,7 @@ function Rides() {
                     <button
                       onClick={() =>
                         confirm(
-                          b.status === "CALLED"
-                            ? "Bỏ lượt không hoàn phí hoặc VIP?"
-                            : "Xác nhận hủy lượt?",
+                          "Xác nhận hủy lượt và hoàn tiền/lượt VIP về ví?",
                         ) &&
                         run(
                           b.slot_id ? path + "/cancel" : path,
@@ -615,7 +632,7 @@ function Rides() {
             onChange={(e) => search(e.target.value)}
           />
           <div className="chips">
-            {["Tất cả", "Đang mở", "Không phải chờ"].map((name, i) => (
+            {["Tất cả", "Đang mở", "Đang vắng"].map((name, i) => (
               <button
                 key={name}
                 aria-pressed={filter === i}
@@ -632,111 +649,192 @@ function Rides() {
                   .toLowerCase()
                   .includes(query.toLowerCase()) &&
                 (!filter ||
-                  (r.status === "OPEN" && (filter === 1 || !r.waiting_count))),
+                  (r.status === "OPEN" &&
+                    (filter === 1 || r.crowd_level === "LOW"))),
             )
             .sort(
               (a, b) =>
                 Number(b.id === target?.id) - Number(a.id === target?.id),
             )
-            .map((r) => (
-              <section className="rideCard" key={r.id}>
-                <RidePhoto r={r} />
-                <h2>{r.name}</h2>
-                <p>
-                  {r.zone} · {r.min_height_cm ? r.min_height_cm + " cm · " : ""}
-                  {r.duration_minutes} phút
-                </p>
-                <p>
-                  {r.waiting_count} đang chờ · {r.estimated_wait_minutes} phút
-                </p>
-                {visitor &&
-                  r.status === "OPEN" &&
-                  (ride?.id === r.id ? (
-                    <Form
-                      label="Xác nhận lượt chơi"
-                      submit={async (v) => {
-                        const body = {
-                          party_size: Number(v.size),
-                          use_vip_pass: !!v.vip,
-                        };
-                        if (
-                          !confirm(
-                            (v.mode === "walk" ? "Đến trong 10 phút. " : "") +
-                              (body.use_vip_pass
-                                ? "Dùng lượt VIP"
-                                : "Phí " + money(r.price * body.party_size)) +
-                              " cho " +
-                              body.party_size +
-                              " khách?",
-                          )
-                        )
-                          return;
-                        await api(
-                          v.mode === "walk"
-                            ? "/rides/" + r.id + "/walk-up"
-                            : v.mode === "queue"
-                              ? "/queue"
-                              : "/bookings",
-                          "POST",
-                          v.mode === "walk"
-                            ? body
-                            : v.mode === "queue"
-                              ? { ...body, ride_id: r.id }
-                              : { ...body, slot_id: Number(v.mode) },
-                        );
-                        set(null);
-                        go(7);
-                        ok("Đã đăng ký lượt chơi");
-                      }}
-                    >
-                      <p>{r.description}</p>
-                      <label>
-                        Ngày đặt lịch
-                        <input
-                          type="date"
-                          min={today()}
-                          value={day}
-                          onChange={(e) => date(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Chọn lượt
-                        <select name="mode">
-                          {r.walk_up_available && (
-                            <option value="walk">Chơi ngay hôm nay</option>
+            .map((r) => {
+              const total = vip ? 0 : (r.price || 0) * size;
+              const balance = Number(wallet.balance ?? 0);
+              const missing = Math.max(0, total - balance);
+              const openSlots = slots.filter(
+                (s) => s.ride_id === r.id && s.available > 0,
+              );
+              const chosenSlot = slotId || String(openSlots[0]?.id || "");
+              return (
+                <section className="rideCard" key={r.id}>
+                  <RidePhoto r={r} />
+                  <h2>{r.name}</h2>
+                  <p>
+                    {r.zone} ·{" "}
+                    {r.min_height_cm ? r.min_height_cm + " cm · " : ""}
+                    {r.duration_minutes} phút
+                  </p>
+                  <p>
+                    {r.status !== "OPEN"
+                      ? states[r.status] || r.status
+                      : crowdLabels[r.crowd_level] || "Đang vắng"}{" "}
+                    · {r.price ? money(r.price) : "Miễn phí"}
+                    {r.requires_booking ? " · Suất giờ cố định" : ""}
+                  </p>
+                  {visitor && r.status === "OPEN" && (
+                    <>
+                      {!r.requires_booking && !r.price ? (
+                        <p>
+                          Miễn phí cùng vé vào cổng · Vào chơi trực tiếp không
+                          cần đặt chỗ hay quét mã.
+                        </p>
+                      ) : ride?.id === r.id ? (
+                        <div>
+                          <p>{r.description}</p>
+                          {r.requires_booking && (
+                            <>
+                              <label>
+                                Ngày đặt lịch
+                                <input
+                                  type="date"
+                                  min={today()}
+                                  value={day}
+                                  onChange={(e) => {
+                                    date(e.target.value);
+                                    setSlotId("");
+                                  }}
+                                />
+                              </label>
+                              <label>
+                                Khung giờ cố định
+                                <select
+                                  value={chosenSlot}
+                                  onChange={(e) => setSlotId(e.target.value)}
+                                >
+                                  {!openSlots.length && (
+                                    <option value="">
+                                      Hết khung giờ trống ngày này
+                                    </option>
+                                  )}
+                                  {openSlots.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                      {time(s.start_at)} · còn {s.available} chỗ
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            </>
                           )}
-                          <option value="queue">Xếp hàng hôm nay</option>
-                          {slots
-                            .filter(
-                              (s) => s.ride_id === r.id && s.available > 0,
-                            )
-                            .map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {time(s.start_at)} · còn {s.available}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <label>
-                        Số người
-                        <input
-                          name="size"
-                          type="number"
-                          defaultValue={1}
-                          min={1}
-                          required
-                        />
-                      </label>
-                      <label className="row">
-                        <input type="checkbox" name="vip" />
-                        Dùng lượt VIP
-                      </label>
-                    </Form>
-                  ) : (
-                    <button onClick={() => set(r)}>Chọn lượt</button>
-                  ))}
-              </section>
-            ))}
+                          <label>
+                            Số người
+                            <input
+                              type="number"
+                              value={size}
+                              min={1}
+                              max={10}
+                              onChange={(e) =>
+                                setSize(Math.max(1, Number(e.target.value) || 1))
+                              }
+                            />
+                          </label>
+                          {r.price > 0 && (
+                            <label className="row">
+                              <input
+                                type="checkbox"
+                                checked={vip}
+                                onChange={(e) => setVip(e.target.checked)}
+                              />
+                              Dùng lượt VIP (miễn phí phụ thu)
+                            </label>
+                          )}
+                          <p>
+                            Tổng chi phí:{" "}
+                            <b>{vip ? "0 ₫ (VIP)" : money(total)}</b> · Số dư
+                            ví: <b>{money(balance)}</b>
+                          </p>
+                          {issue && <p role="alert">{issue}</p>}
+                          {missing > 0 ? (
+                            <div>
+                              <p role="alert">
+                                Số dư ví thiếu {money(missing)}. Nạp nhanh qua
+                                VietQR ngay bên dưới để hoàn tất:
+                              </p>
+                              <Checkout amount={Math.max(10000, missing)} />
+                            </div>
+                          ) : (
+                            <div className="row">
+                              <button
+                                className="primary"
+                                disabled={
+                                  busy || (r.requires_booking && !chosenSlot)
+                                }
+                                onClick={async () => {
+                                  const body = {
+                                    party_size: size,
+                                    use_vip_pass: vip,
+                                  };
+                                  if (
+                                    !confirm(
+                                      (vip
+                                        ? "Dùng lượt VIP"
+                                        : "Thanh toán " + money(total)) +
+                                        " cho " +
+                                        size +
+                                        " khách?",
+                                    )
+                                  )
+                                    return;
+                                  setBusy(true);
+                                  setIssue("");
+                                  try {
+                                    if (r.requires_booking) {
+                                      await api("/bookings", "POST", {
+                                        ...body,
+                                        slot_id: Number(chosenSlot),
+                                      });
+                                    } else {
+                                      await api(
+                                        "/rides/" + r.id + "/walk-up",
+                                        "POST",
+                                        body,
+                                      );
+                                    }
+                                    set(null);
+                                    reload();
+                                    go(7);
+                                    ok(
+                                      r.requires_booking
+                                        ? "Đã đặt suất chơi"
+                                        : "Đã mua lượt chơi · Mở QR để vào chơi",
+                                    );
+                                  } catch (e: any) {
+                                    setIssue(e.message);
+                                  } finally {
+                                    setBusy(false);
+                                  }
+                                }}
+                              >
+                                {busy
+                                  ? "Đang xử lý…"
+                                  : r.requires_booking
+                                    ? "Xác nhận đặt suất"
+                                    : "Mua lượt chơi · Nhận QR"}
+                              </button>
+                              <button onClick={() => set(null)}>Đóng</button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <button onClick={() => openRide(r)}>
+                          {r.requires_booking
+                            ? "Đặt khung giờ"
+                            : "Mua lượt chơi"}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
+              );
+            })}
         </>
       )}
     </>
@@ -819,14 +917,42 @@ function Payment({ id }: { id: number }) {
     channels: Row[] = useData("/payments/methods");
   const { pay, ok, reload, error } = useContext(M);
   const ref = useRef<HTMLCanvasElement>(null);
+  const [qrImg, setQrImg] = useState("");
   const pending = ["PENDING", "AWAITING_CONFIRM"].includes(i?.status);
   useEffect(() => {
     if (!pending) return;
     const t = setInterval(reload, 10000);
     return () => clearInterval(t);
   }, [pending]);
+  useEffect(() => {
+    if (!pending || !i?.qr_payload || !ref.current) {
+      setQrImg("");
+      return;
+    }
+    try {
+      setQrImg(ref.current.toDataURL("image/png"));
+    } catch {
+      setQrImg("");
+    }
+  }, [pending, i?.qr_payload]);
   if (!i) return <button onClick={() => pay(null)}>Trở lại</button>;
   const c = channels.find((c) => c.id === i.channel_id);
+  const downloadQr = () => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.download = `SmartPark-${i.reference_code || "QR"}.png`;
+      a.href = objUrl;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+      ok("Đã tải ảnh QR");
+    }, "image/png");
+  };
   return (
     <section className="code">
       <h2>
@@ -842,20 +968,32 @@ function Payment({ id }: { id: number }) {
             <>
               <QRCodeCanvas
                 ref={ref}
-                size={288}
+                size={512}
                 marginSize={4}
                 value={i.qr_payload}
+                style={{ display: qrImg ? "none" : "block", width: 288, height: 288 }}
               />
-              <button
-                onClick={() => {
-                  const a = document.createElement("a");
-                  a.download = "SmartPark.png";
-                  a.href = ref.current!.toDataURL();
-                  a.click();
-                }}
-              >
-                Lưu QR
+              {qrImg && (
+                <img
+                  src={qrImg}
+                  alt="Mã QR thanh toán Smart Park"
+                  width={288}
+                  height={288}
+                  style={{
+                    width: 288,
+                    height: 288,
+                    borderRadius: 12,
+                    background: "#ffffff",
+                  }}
+                />
+              )}
+              <button type="button" onClick={downloadQr}>
+                Tải ảnh QR
               </button>
+              <small style={{ opacity: 0.8 }}>
+                Trên iPhone: nhấn giữ trực tiếp vào mã QR rồi chọn{" "}
+                <strong>Lưu vào Ảnh</strong> để lưu thẳng vào thư viện.
+              </small>
             </>
           )}
           {i.checkout_url && (
@@ -1059,14 +1197,15 @@ function Funds() {
   );
 }
 function Scanner() {
-  const { user, reload } = useContext(M);
+  const { user, reload, ok } = useContext(M);
   const admin = user.role === "ADMIN",
     ride = user.assigned_station_type === "RIDE";
-  const rides: Row[] = useData(admin ? "/rides" : "");
+  const rides: Row[] = useData(admin || ride ? "/rides" : "");
   const [action, set] = useState(ride ? "RIDE" : "CHECK_IN"),
     [rid, choose] = useState(user.assigned_ride_id),
     [on, start] = useState(false),
     [msg, note] = useState("");
+  const currentRide = rides.find((r) => String(r.id) === String(rid));
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (!on) return;
@@ -1140,16 +1279,10 @@ function Scanner() {
       <h2>Máy quét QR</h2>
       <select
         value={action}
-        disabled={on || ride}
+        disabled={on || ride || !admin}
         onChange={(e) => set(e.target.value)}
       >
-        {!ride && (
-          <>
-            <option value="CHECK_IN">Vào cổng</option>
-            <option value="TEMP_EXIT">Ra tạm</option>
-            <option value="CHECK_OUT">Ra cổng</option>
-          </>
-        )}
+        {!ride && <option value="CHECK_IN">Vào cổng (1 lần)</option>}
         {(admin || ride) && <option value="RIDE">Trò chơi</option>}
       </select>
       {admin && action === "RIDE" && (
@@ -1165,6 +1298,37 @@ function Scanner() {
             </option>
           ))}
         </select>
+      )}
+      {action === "RIDE" && rid && (
+        <div>
+          <p>
+            Trạng thái khách hiện tại:{" "}
+            <b>
+              {crowdLabels[currentRide?.crowd_level] || "Đang vắng"}
+            </b>
+          </p>
+          <div className="chips">
+            {(["LOW", "MEDIUM", "HIGH"] as const).map((lvl) => (
+              <button
+                key={lvl}
+                aria-pressed={currentRide?.crowd_level === lvl}
+                onClick={async () => {
+                  try {
+                    await api("/staff/rides/" + rid + "/crowd-level", "PATCH", {
+                      crowd_level: lvl,
+                    });
+                    reload();
+                    ok("Đã cập nhật: " + crowdLabels[lvl]);
+                  } catch (e: any) {
+                    note(e.message);
+                  }
+                }}
+              >
+                {crowdLabels[lvl]}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       {on && <video ref={video} muted playsInline />}
       <strong aria-live="polite">{msg}</strong>
@@ -1295,8 +1459,8 @@ function Landing() {
         <b>Xin chào {user.full_name},</b>
         <h1>Một chạm mở trọn ngày vui tại Smart Park</h1>
         <p>
-          Đặt vé điện tử tức thì, xem thời gian chờ trực tiếp và giữ chỗ trò
-          chơi yêu thích mà không cần đứng xếp hàng.
+          Đặt vé điện tử tức thì, xem tình trạng đông/vắng trực tiếp và đặt suất
+          chiếu hoặc mua thêm lượt chơi chỉ với một chạm.
         </p>
         <div className="heroActions">
           <button onClick={() => go(visitor ? (active ? 1 : 6) : 5)}>
@@ -1374,13 +1538,9 @@ function Landing() {
                 <span>
                   {r.status !== "OPEN"
                     ? "Tạm nghỉ"
-                    : r.waiting_count
-                      ? "Chờ ~" +
-                        r.estimated_wait_minutes +
-                        " phút (" +
-                        r.waiting_count +
-                        " khách)"
-                      : "Vào chơi ngay • Không phải chờ"}
+                    : (crowdLabels[r.crowd_level] || "Đang vắng") +
+                      " • " +
+                      (r.price ? money(r.price) : "Miễn phí")}
                 </span>
                 <p>{r.description}</p>
                 <p>

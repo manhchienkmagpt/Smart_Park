@@ -20,7 +20,10 @@ async def sweep(db):
             select(QueueEntry).where(
                 QueueEntry.status.in_(("WAITING", "CALLED")),
                 (QueueEntry.joined_at < park_day_bounds(today)[0])
-                | (QueueEntry.called_at <= now - CALLED_TIMEOUT),
+                | (
+                    (QueueEntry.entry_mode != "WALK_UP")
+                    & (QueueEntry.called_at <= now - CALLED_TIMEOUT)
+                ),
             )
         )
     ).all():

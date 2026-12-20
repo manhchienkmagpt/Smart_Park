@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import org.json.JSONObject
 import retrofit2.HttpException
 import vn.atbm.park.core.data.ParkEvents
 import vn.atbm.park.core.designsystem.component.QrCodeImage
+import vn.atbm.park.core.designsystem.component.saveQrToGallery
 import vn.atbm.park.core.network.ParkApi
 import vn.atbm.park.core.network.dto.*
 
@@ -70,7 +72,9 @@ fun PaymentFlow(
     val key = remember(source, channel, cart, amount) { UUID.randomUUID().toString() }
     val confirmKey = remember(intent?.id) { UUID.randomUUID().toString() }
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val uri = LocalUriHandler.current
+    var saveNotice by remember(intent?.id) { mutableStateOf("") }
     fun runPayment(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -188,7 +192,38 @@ fun PaymentFlow(
                             }
                         }
                         else -> {
-                            i.qr_payload?.let { QrCodeImage(it, Modifier.fillMaxWidth(), 230.dp) }
+                            i.qr_payload?.let { payload ->
+                                QrCodeImage(payload, Modifier.fillMaxWidth(), 230.dp)
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            saveNotice = ""
+                                            error = ""
+                                            val res = withContext(Dispatchers.IO) {
+                                                saveQrToGallery(
+                                                    context = context,
+                                                    payload = payload,
+                                                    fileNamePrefix = "SmartPark-${i.reference_code}",
+                                                )
+                                            }
+                                            res.fold(
+                                                onSuccess = { saveNotice = "Đã lưu ảnh QR vào thư viện ảnh (Pictures/SmartPark)." },
+                                                onFailure = { e -> error = e.message ?: "Không lưu được ảnh QR." },
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Lưu ảnh QR vào thư viện")
+                                }
+                                if (saveNotice.isNotEmpty()) {
+                                    Text(
+                                        saveNotice,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                             channel?.let { c ->
                                 if (c.account_number != null)
                                     Text(

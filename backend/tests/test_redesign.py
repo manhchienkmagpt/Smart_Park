@@ -52,21 +52,20 @@ async def test_cart_group_gate_and_quota(client):
     tickets = next(r.json() for r in results if r.status_code == 201)
     assert tickets[0]["order_id"] == tickets[1]["order_id"]
     ids = [t["id"] for t in tickets]
-    for action in ("CHECK_IN", "TEMP_EXIT", "CHECK_IN", "CHECK_OUT"):
-        token = (await post(client, u, "/tickets/batch-qr", {"ticket_ids": ids}))["qr_token"]
-        assert (await scan(client, gate, token, action))["detail"]["party_size"] == 2
-        assert (await scan(client, gate, token, action))["code"] == "REPLAY"
+    token = (await post(client, u, "/tickets/batch-qr", {"ticket_ids": ids}))["qr_token"]
+    assert (await scan(client, gate, token, "CHECK_IN"))["detail"]["party_size"] == 2
+    assert (await scan(client, gate, token, "CHECK_IN"))["code"] == "REPLAY"
+    # Vé đã check-in 1 lần không thể xuất QR cổng lại nữa
+    again = await client.post(
+        A + "/tickets/batch-qr", json={"ticket_ids": ids}, headers=u.headers
+    )
+    assert again.status_code == 409
     history = (
         await client.get(A + f"/staff/tickets/lookup?ticket_id={ids[0]}", headers=gate.headers)
     ).json()
-    assert [l["action"] for l in history["gate_logs"]] == [
-        "CHECK_IN",
-        "TEMP_EXIT",
-        "RE_ENTRY",
-        "CHECK_OUT",
-    ]
+    assert [l["action"] for l in history["gate_logs"]] == ["CHECK_IN"]
     stats = (await client.get(A + "/admin/stats", headers=a.headers)).json()
-    assert stats["visitors_today"] == 2 and stats["visitors_in_park_now"] == 0
+    assert stats["visitors_today"] == 2 and stats["visitors_in_park_now"] == 2
 
 
 async def test_pos_incident_and_station(client):
@@ -103,7 +102,10 @@ async def test_pos_incident_and_station(client):
 async def test_vip_and_expiry(client):
     a = await account(client, "ADMIN")
     u = await account(client, balance=1000000)
-    rid, _ = await create_ride(price=50000)
+    rid, slot_id = await create_ride(price=50000, requires_booking=False)
+    free_rid, _ = await create_ride(price=0, requires_booking=False)
+    ride_staff = await account(client, "STAFF", station="RIDE", ride=rid)
+    other_staff = await account(client, "STAFF", station="GATE")
     tt = await create_ticket_type()
     async with SessionLocal() as db:
         (await db.get(TicketType, tt)).fast_pass_quota = 3
@@ -111,18 +113,52 @@ async def test_vip_and_expiry(client):
     t = (await buy_ticket(client, u, tt))[0]
     token = (await client.get(A + f"/tickets/{t['id']}/qr", headers=u.headers)).json()["qr_token"]
     await scan(client, a, token, "CHECK_IN")
-    e = await post(client, u, "/queue", dict(ride_id=rid, use_vip_pass=True), 201)
+
+    # Trò không yêu cầu đặt lịch -> từ chối booking; trò miễn phí không cần mua lượt QR
+    r_no_book = await client.post(
+        A + "/bookings", json={"slot_id": slot_id}, headers={**u.headers, **idem()}
+    )
+    assert r_no_book.status_code == 409 and r_no_book.json()["error"]["code"] == "NO_BOOKING_REQUIRED"
+    r_free = await client.post(
+        A + f"/rides/{free_rid}/walk-up", json={}, headers={**u.headers, **idem()}
+    )
+    assert r_free.status_code == 409 and r_free.json()["error"]["code"] == "FREE_RIDE"
+
+    # Nhân viên chốt RIDE cập nhật mức độ đông khách; nhân viên chốt khác bị 403
+    assert (
+        await client.patch(
+            A + f"/staff/rides/{rid}/crowd-level",
+            json={"crowd_level": "HIGH"},
+            headers=other_staff.headers,
+        )
+    ).status_code == 403
+    crowd_ok = await client.patch(
+        A + f"/staff/rides/{rid}/crowd-level",
+        json={"crowd_level": "HIGH"},
+        headers=ride_staff.headers,
+    )
+    assert crowd_ok.status_code == 200 and crowd_ok.json()["crowd_level"] == "HIGH"
+
+    # Mua lượt chơi trực tiếp bằng VIP Fast-Pass rồi hủy -> hoàn lượt VIP
+    e = await post(client, u, f"/rides/{rid}/walk-up", dict(use_vip_pass=True), 201)
     assert e["is_priority"] and e["price_paid"] == 0
     assert (await client.delete(A + f"/queue/{e['id']}", headers=u.headers)).status_code == 204
     assert (await client.get(A + "/tickets", headers=u.headers)).json()[0]["fast_pass_remaining"] == 3
+
+    # Mua lượt chơi trực tiếp trả tiền: có hiệu lực cả ngày (không hết hạn sau 10 phút), hủy được hoàn ví
     walk = await post(client, u, f"/rides/{rid}/walk-up", {}, 201)
     assert walk["price_paid"] == 50000
     async with SessionLocal() as db:
         (await db.get(QueueEntry, walk["id"])).called_at = utcnow() - timedelta(minutes=11)
         await db.commit()
         await sweeper.sweep(db)
-        assert (await db.get(QueueEntry, walk["id"])).status == "EXPIRED"
-    assert (await client.get(A + "/wallet", headers=u.headers)).json()["balance"] == 750000
+        assert (await db.get(QueueEntry, walk["id"])).status == "CALLED"
+    # Vẫn lấy được QR trong ngày
+    qr_walk = await client.get(A + f"/queue/{walk['id']}/qr", headers=u.headers)
+    assert qr_walk.status_code == 200
+    # Hủy trước khi chơi -> hoàn 50.000đ về ví
+    assert (await client.delete(A + f"/queue/{walk['id']}", headers=u.headers)).status_code == 204
+    assert (await client.get(A + "/wallet", headers=u.headers)).json()["balance"] == 800000
 
 
 async def channel(client, a):

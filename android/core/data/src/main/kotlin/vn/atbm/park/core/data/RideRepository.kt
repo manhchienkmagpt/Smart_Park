@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.map
 import vn.atbm.park.core.data.local.RideDao
 import vn.atbm.park.core.data.local.RideEntity
 import vn.atbm.park.core.model.Booking
+import vn.atbm.park.core.model.CrowdLevel
 import vn.atbm.park.core.model.QrCode
 import vn.atbm.park.core.model.QueueEntry
 import vn.atbm.park.core.model.Ride
@@ -97,18 +98,21 @@ constructor(private val api: ParkApi, private val dao: RideDao) : RideRepository
 
 private fun RideDto.toEntity() =
     RideEntity(
-        id,
-        name,
-        description,
-        imageUrl,
-        zone,
-        minHeightCm,
-        durationMinutes,
-        capacityPerRun,
-        price,
-        status,
-        waitingCount,
-        estimatedWaitMinutes,
+        id = id,
+        name = name,
+        description = description,
+        imageUrl = imageUrl,
+        zone = zone,
+        minHeightCm = minHeightCm,
+        durationMinutes = durationMinutes,
+        capacityPerRun = capacityPerRun,
+        price = price,
+        status = status,
+        waitingCount = waitingCount,
+        estimatedWaitMinutes = estimatedWaitMinutes,
+        walkUpAvailable = walkUpAvailable,
+        requiresBooking = requiresBooking,
+        crowdLevel = crowdLevel,
     )
 
 private fun RideEntity.toModel() =
@@ -125,4 +129,7 @@ private fun RideEntity.toModel() =
         status = RideStatus.entries.firstOrNull { it.name == status } ?: RideStatus.CLOSED,
         waitingCount = waitingCount,
         estimatedWaitMinutes = estimatedWaitMinutes,
+        walkUpAvailable = walkUpAvailable,
+        requiresBooking = requiresBooking,
+        crowdLevel = CrowdLevel.entries.firstOrNull { it.name == crowdLevel } ?: CrowdLevel.LOW,
     )

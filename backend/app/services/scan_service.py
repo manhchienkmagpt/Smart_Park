@@ -11,18 +11,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.qr import QrError, get_qr_signer
-from app.core.timeutil import park_today, utcnow
+from app.core.timeutil import park_date_of, park_today, utcnow
 from app.models import Booking, GateLog, QrNonce, QueueEntry, Ticket, User
 from app.schemas import ScanOut
 from app.services.audit import audit, audit_now
 from app.services.events import emit
 from app.services.operations import coordinate
-from app.services.ride_service import CALLED_TIMEOUT, clear_waiting
+from app.services.ride_service import CALLED_TIMEOUT
 from app.services.ticket_service import park_open_now
 
 BOOKING_EARLY = timedelta(minutes=15)
 _EXPECTED_TYPES = {
-    **{k: ("TICKET", "TICKET_BATCH") for k in ("CHECK_IN", "TEMP_EXIT", "CHECK_OUT")},
+    "CHECK_IN": ("TICKET", "TICKET_BATCH"),
     "RIDE": ("BOOKING", "QUEUE"),
 }
 
@@ -78,41 +78,24 @@ async def _scan_ticket(db, payload, action, staff):
     for t in tickets:
         if t.visit_date != park_today():
             raise ScanRejected("WRONG_DATE", "Sai ngày tham quan")
-        log_action = action
-        if action == "CHECK_IN" and t.status in ("ISSUED", "TEMP_OUT"):
-            if t.status == "TEMP_OUT":
-                log_action = "RE_ENTRY"
-            else:
-                t.checked_in_at = now
-            t.status = "CHECKED_IN"
-        elif action == "TEMP_EXIT" and t.status == "CHECKED_IN":
-            t.status = "TEMP_OUT"
-        elif action == "CHECK_OUT" and t.status == "CHECKED_IN":
-            t.status = "CHECKED_OUT"
-            t.checked_out_at = now
-        else:
+        if action != "CHECK_IN":
+            raise ScanRejected("INVALID_ACTION", "Cổng chỉ hỗ trợ quét check-in vào cổng")
+        if t.status == "CHECKED_IN":
+            raise ScanRejected("ALREADY_USED", "Vé này đã được check-in vào cổng rồi")
+        if t.status != "ISSUED":
             raise ScanRejected("INVALID_STATE", "Trạng thái vé không phù hợp")
-        db.add(GateLog(ticket_id=t.id, action=log_action, staff_id=staff))
+        t.checked_in_at = now
+        t.status = "CHECKED_IN"
+        db.add(GateLog(ticket_id=t.id, action="CHECK_IN", staff_id=staff))
         tt = t.ticket_type
         group = groups.setdefault(
             tt.name,
             dict(name=tt.name, count=0, min_height_cm=tt.min_height_cm, max_height_cm=tt.max_height_cm),
         )
         group["count"] += 1
-    if action == "CHECK_OUT" and not await db.scalar(
-        select(Ticket.id)
-        .where(Ticket.user_id == uid, Ticket.visit_date == park_today(), Ticket.status == "CHECKED_IN")
-        .limit(1)
-    ):
-        await clear_waiting(db, uid)
     emit(db, "TICKET_SCANNED", uid, ticket_ids=ids)
-    message = {
-        "CHECK_IN": "Vào cổng thành công",
-        "TEMP_EXIT": "Đã ra tạm",
-        "CHECK_OUT": "Đã ra khỏi công viên",
-    }[action]
     return (
-        message,
+        "Vào cổng thành công",
         dict(
             ticket_id=t.id,
             ticket_type=tt.name,
@@ -193,7 +176,10 @@ async def _scan_ride(db: AsyncSession, payload: dict, ride_id: int) -> tuple[str
         raise ScanRejected("INVALID_STATE", "Lượt xếp hàng không tồn tại hoặc không khớp")
     if e.ride_id != ride_id:
         raise ScanRejected("WRONG_RIDE", f"QR dành cho trò chơi {e.ride.name}")
-    if e.status != "CALLED" or not e.called_at or e.called_at <= now - CALLED_TIMEOUT:
+    if e.entry_mode == "WALK_UP":
+        if e.status != "CALLED" or park_date_of(e.joined_at) != park_today():
+            raise ScanRejected("INVALID_STATE", "Vé lượt trò chơi không còn hiệu lực")
+    elif e.status != "CALLED" or not e.called_at or e.called_at <= now - CALLED_TIMEOUT:
         raise ScanRejected("INVALID_STATE", "Chưa tới lượt hoặc lượt gọi đã hết hạn")
     detail = await check_party(db, e.user_id, e.ride, e.party_size, e.is_priority)
     emit(db, "QUEUE_UPDATED", e.user_id, ride_id)

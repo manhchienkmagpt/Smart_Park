@@ -36,7 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +85,7 @@ data class RideDetailUiState(
     val partySize: Int = 1,
     val vip: Boolean = false,
     val vipAvailable: Int = 0,
+    val walletBalance: Long? = null,
     val openQr: Long? = null,
     val ride: Ride? = null,
     val day: LocalDate = parkToday(),
@@ -101,6 +104,7 @@ constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RideRepository,
     private val tickets: vn.atbm.park.core.data.TicketRepository,
+    private val wallet: vn.atbm.park.core.data.WalletRepository,
     private val session: vn.atbm.park.core.data.SessionRepository,
 ) : ViewModel() {
     private val rideId = savedStateHandle.toRoute<RideDetailDestination>().rideId
@@ -120,10 +124,14 @@ constructor(
                 repository.ride(rideId).onSuccess { ride ->
                     _uiState.update { it.copy(ride = ride) }
                 }
-                if (visitor) tickets.refreshTickets()
+                if (visitor) {
+                    tickets.refreshTickets()
+                    refreshWallet()
+                }
             }
         }
-        if (visitor)
+        if (visitor) {
+            refreshWallet()
             viewModelScope.launch {
                 tickets.refreshTickets()
                 tickets.tickets.collect { list ->
@@ -140,13 +148,22 @@ constructor(
                     }
                 }
             }
+        }
         viewModelScope.launch {
             repository
                 .ride(rideId)
-                .onSuccess { ride -> _uiState.update { it.copy(ride = ride) } }
+                .onSuccess { ride ->
+                    _uiState.update { it.copy(ride = ride) }
+                    if (ride.requiresBooking) loadSlots(parkToday())
+                }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
         }
-        loadSlots(parkToday())
+    }
+
+    fun refreshWallet() {
+        viewModelScope.launch {
+            wallet.balance().onSuccess { b -> _uiState.update { it.copy(walletBalance = b) } }
+        }
     }
 
     private var slotsJob: Job? = null
@@ -206,9 +223,10 @@ constructor(
                     _uiState.update { s ->
                         s.copy(
                             message =
-                                "Đã đặt lượt ${it.startAt.displayTime()} — xem tại Lượt chơi của tôi"
+                                "Đã đặt suất ${it.startAt.displayTime()} — xem tại Lượt chơi của tôi"
                         )
                     }
+                    refreshWallet()
                     loadSlots(_uiState.value.day)
                 }
                 .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
@@ -226,10 +244,11 @@ constructor(
                 .joinQueue(rideId, queueKey, s.partySize, s.vip, walk)
                 .onSuccess { e ->
                     queueKey = UUID.randomUUID().toString()
+                    refreshWallet()
                     _uiState.update {
                         it.copy(
                             openQr = if (walk) e.id else null,
-                            message = if (walk) null else "Đã vào hàng chờ, vị trí #${e.position}",
+                            message = if (walk) null else "Đã đăng ký lượt chơi",
                         )
                     }
                 }
@@ -284,11 +303,25 @@ internal fun RideDetailRoute(
 ) {
     val vm: RideDetailViewModel = hiltViewModel()
     val s by vm.uiState.collectAsStateWithLifecycle()
+    var topUpAmount by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(s.openQr) {
         s.openQr?.let {
             vm.qrOpened()
             onWalkQr(it)
         }
+    }
+    topUpAmount?.let { amount ->
+        vn.atbm.park.feature.wallet.PaymentFlow(
+            amount = amount,
+            close = {
+                topUpAmount = null
+                vm.refreshWallet()
+            },
+            success = {
+                topUpAmount = null
+                vm.refreshWallet()
+            },
+        )
     }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) {
@@ -317,7 +350,13 @@ internal fun RideDetailRoute(
         }
         val open = ride.status == RideStatus.OPEN
         val (statusLabel, statusTone) = ride.status.label()
+        val (crowdLabel, crowdTone) = ride.crowdLevel.chip()
         val ext = ParkTheme.colors
+        val totalCost = if (s.vip) 0L else ride.price * s.partySize
+        val currentBalance = s.walletBalance
+        val shortfall =
+            if (currentBalance != null && totalCost > currentBalance) totalCost - currentBalance
+            else 0L
 
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -341,6 +380,13 @@ internal fun RideDetailRoute(
                         statusTone,
                         Modifier.align(Alignment.TopStart).padding(12.dp),
                     )
+                    if (open) {
+                        StatusChip(
+                            crowdLabel,
+                            crowdTone,
+                            Modifier.align(Alignment.TopEnd).padding(12.dp),
+                        )
+                    }
                 }
             }
 
@@ -372,16 +418,56 @@ internal fun RideDetailRoute(
                             Modifier.weight(1f),
                         )
                         InfoPill(
-                            Icons.Filled.Straighten,
-                            "Chiều cao",
-                            ride.minHeightCm?.let { "Từ $it cm" } ?: "Mọi lứa tuổi",
+                            Icons.Filled.Groups,
+                            "Tình trạng khách",
+                            if (open) crowdLabel else statusLabel,
                             Modifier.weight(1f),
+                        )
+                    }
+                    ride.minHeightCm?.let { cm ->
+                        InfoPill(
+                            Icons.Filled.Straighten,
+                            "Chiều cao tối thiểu",
+                            "Từ $cm cm",
+                            Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
 
             if (!vm.visitor) return@LazyColumn
+
+            // Trường hợp 1: Trò chơi miễn phí & không cần đặt chỗ trước
+            if (!ride.requiresBooking && ride.price == 0L) {
+                item {
+                    SectionCard(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            IconBadge(icon = Icons.Filled.Groups)
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Miễn phí cùng vé vào cổng",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    if (open) "Tình trạng hiện tại: $crowdLabel — Vào chơi tự do không cần đặt chỗ hay quét mã QR."
+                                    else "Trò chơi hiện đang $statusLabel.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                return@LazyColumn
+            }
+
+            // Trường hợp 2 & 3: Trò chơi có phí hoặc cần đặt khung giờ cố định
             item {
                 SectionCard {
                     Text("Số người chơi", style = MaterialTheme.typography.titleMedium)
@@ -400,65 +486,97 @@ internal fun RideDetailRoute(
                             Text("+")
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Switch(
-                            s.vip,
-                            { vm.updateParty(s.partySize, it) },
-                            enabled = s.vipAvailable >= s.partySize,
-                        )
-                        Text(" Dùng Fast-Pass • ${s.vipAvailable} vé")
-                    }
-                    Text(
-                        if (s.vip) "0 ₫ • Miễn phí bằng VIP"
-                        else "Tổng phí: " + formatVnd(ride.price * s.partySize)
-                    )
-                }
-            }
-
-            item {
-                SectionCard(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        IconBadge(icon = Icons.Filled.Groups)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Xếp hàng ảo tại công viên",
-                                style = MaterialTheme.typography.titleMedium,
+                    if (ride.price > 0L) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Switch(
+                                s.vip,
+                                { vm.updateParty(s.partySize, it) },
+                                enabled = s.vipAvailable >= s.partySize,
                             )
+                            Text(" Dùng Fast-Pass • ${s.vipAvailable} vé")
+                        }
+                        Text(
+                            if (s.vip) "Tổng phí: 0 ₫ (Miễn phí bằng VIP)"
+                            else "Tổng phí: ${formatVnd(totalCost)}",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        currentBalance?.let { bal ->
                             Text(
-                                if (ride.waitingCount == 0)
-                                    "Hiện không có khách chờ — có thể vào chơi ngay!"
-                                else
-                                    "${ride.waitingCount} người đang chờ • ước tính ~${ride.estimatedWaitMinutes} phút",
+                                "Số dư ví hiện tại: ${formatVnd(bal)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    Text(
-                        "Dành cho khách đã quét vé vào cổng công viên trong hôm nay.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    PrimaryButton(
-                        text =
-                            if (open && ride.walkUpAvailable) "Chơi ngay • Nhận QR"
-                            else if (open) "Vào hàng chờ ảo" else "Trò chơi đang tạm đóng",
-                        onClick = { vm.joinQueue(ride.walkUpAvailable) },
-                        enabled = open,
-                        loading = s.joiningQueue,
-                    )
                 }
             }
 
+            if (shortfall > 0L) {
+                item {
+                    SectionCard(
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                    ) {
+                        Text(
+                            "Số dư ví thiếu ${formatVnd(shortfall)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Nạp nhanh qua VietQR để hoàn tất mua lượt chơi ngay tại đây.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val charge = maxOf(10_000L, shortfall)
+                        PrimaryButton(
+                            text = "Nạp nhanh ${formatVnd(charge)} qua VietQR",
+                            onClick = { topUpAmount = charge },
+                        )
+                    }
+                }
+            }
+
+            if (!ride.requiresBooking && ride.price > 0L) {
+                item {
+                    SectionCard(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            IconBadge(icon = Icons.Filled.Payments)
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Mua vé lượt trò chơi",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    "Dùng linh hoạt bất kỳ lúc nào trong ngày hôm nay. Có thể huỷ hoàn tiền trước khi quét QR.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        PrimaryButton(
+                            text =
+                                if (open) "Mua lượt chơi • Nhận QR"
+                                else "Trò chơi đang tạm đóng",
+                            onClick = { vm.joinQueue(walk = true) },
+                            enabled = open && shortfall == 0L,
+                            loading = s.joiningQueue,
+                        )
+                    }
+                }
+                item { ErrorBanner(s.error) }
+                return@LazyColumn
+            }
+
+            // Trường hợp 3: Trò chơi theo suất giờ cố định (requiresBooking = true)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Đặt lịch theo khung giờ", style = MaterialTheme.typography.titleMedium)
+                    Text("Chọn khung giờ cố định", style = MaterialTheme.typography.titleMedium)
                     val today = parkToday()
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items((0L..6L).map { today.plusDays(it) }) { day ->
@@ -552,7 +670,7 @@ internal fun RideDetailRoute(
                         Spacer(Modifier.width(12.dp))
                         OutlinedButton(
                             onClick = { vm.book(slot) },
-                            enabled = open && !slotFull && s.busySlotId == null,
+                            enabled = open && !slotFull && s.busySlotId == null && shortfall == 0L,
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
@@ -560,7 +678,7 @@ internal fun RideDetailRoute(
                                 when {
                                     s.busySlotId == slot.id -> "Đang đặt..."
                                     slotFull -> "Đã đầy"
-                                    else -> "Đặt lượt"
+                                    else -> "Đặt suất"
                                 },
                                 fontWeight = FontWeight.SemiBold,
                             )

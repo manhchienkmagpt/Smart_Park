@@ -33,8 +33,9 @@ import {
   QrCode,
   Copy,
   Check,
+  Download,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { api, login, refresh, stream, type RecordData as Row } from "./api";
 import "./style.css";
 import { mobile } from "./api";
@@ -87,6 +88,8 @@ const labels: Row = {
   min_height_cm: "Cao tối thiểu (cm)",
   max_height_cm: "Cao tối đa (cm)",
   description: "Mô tả",
+  requires_booking: "Đặt khung giờ cố định",
+  crowd_level: "Mức độ đông",
   booking_quota_percent: "Đặt lịch (%)",
   boarding_minutes: "Lên xuống (phút)",
   image_url: "Ảnh HTTPS",
@@ -249,6 +252,8 @@ function Table({
                     money(r[k])
                   ) : k === "status" ? (
                     <span className={"badge " + r[k]}>{r[k]}</span>
+                  ) : k === "crowd_level" ? (
+                    <span>{crowdText[r[k]] || fmt(r[k])}</span>
                   ) : (
                     fmt(r[k])
                   )}
@@ -304,6 +309,11 @@ const bankNames: Row = {
   "970403": "Sacombank",
   "970441": "VIB",
 };
+const crowdText: Row = {
+  LOW: "Đang vắng",
+  MEDIUM: "Vừa phải",
+  HIGH: "Đang đông",
+};
 const options: Row = {
   zone: [
     "Vùng Phiêu lưu",
@@ -315,6 +325,7 @@ const options: Row = {
   role: ["STAFF", "ADMIN", "VISITOR"],
   assigned_station_type: ["", "GATE", "COUNTER", "RIDE"],
   status: ["OPEN", "MAINTENANCE", "CLOSED"],
+  crowd_level: ["LOW", "MEDIUM", "HIGH"],
   provider: ["BANK_VIETQR", "MOMO", "VNPAY"],
   bank_bin: [
     "",
@@ -330,7 +341,13 @@ const options: Row = {
     "970441",
   ],
 };
-const booleans = ["is_default", "is_active", "is_closed", "unlock"];
+const booleans = [
+  "is_default",
+  "is_active",
+  "is_closed",
+  "unlock",
+  "requires_booking",
+];
 const nums =
   "price fast_pass_quota min_height_cm max_height_cm assigned_ride_id daily_capacity capacity_per_run duration_minutes booking_quota_percent boarding_minutes amount interval_minutes".split(
     " ",
@@ -530,10 +547,16 @@ const config: Record<number, [string, string, string, string, Row]> = {
   ],
   3: [
     "/admin/rides",
-    "name zone status price capacity_per_run booking_quota_percent",
-    "name zone description image_url min_height_cm duration_minutes capacity_per_run price booking_quota_percent boarding_minutes status",
-    "name zone description image_url min_height_cm duration_minutes capacity_per_run price booking_quota_percent boarding_minutes status",
-    { price: 0, booking_quota_percent: 50, boarding_minutes: 2 },
+    "name zone status crowd_level requires_booking price capacity_per_run",
+    "name zone description image_url min_height_cm duration_minutes capacity_per_run price requires_booking crowd_level booking_quota_percent boarding_minutes status",
+    "name zone description image_url min_height_cm duration_minutes capacity_per_run price requires_booking crowd_level booking_quota_percent boarding_minutes status",
+    {
+      price: 0,
+      requires_booking: false,
+      crowd_level: "LOW",
+      booking_quota_percent: 50,
+      boarding_minutes: 2,
+    },
   ],
   4: [
     "/admin/schedules",
@@ -611,10 +634,10 @@ function Catalog({ page }: { page: number }) {
                 {!r.is_default && (
                   <Remove path={path + "/" + (r.id ?? r.day)} />
                 )}
-                {page === 3 && (
+                {page === 3 && r.requires_booking && (
                   <button onClick={() => manageSlots(r)}>Khung giờ</button>
                 )}
-                {page === 3 && (
+                {page === 3 && r.requires_booking && (
                   <button
                     onClick={() => {
                       slot(true);
@@ -1013,14 +1036,13 @@ function Board() {
   const [ride, set] = useState(user.assigned_ride_id);
   const path = "/staff/rides/" + ride;
   const board = useLoad(ride ? path + "/board" : "", {});
+  const activeRide = rides.find((r) => String(r.id) === String(ride));
+  const setCrowd = (level: "LOW" | "MEDIUM" | "HIGH") =>
+    api(path + "/crowd-level", "PATCH", { crowd_level: level })
+      .then(() => ok("Đã cập nhật mức độ đông: " + crowdText[level]))
+      .catch(error);
   return (
     <section>
-      {board.summary && (
-        <p>
-          {board.summary.waiting_count} đang chờ · {board.summary.called_count}{" "}
-          đã gọi · {board.summary.estimated_wait_minutes} phút
-        </p>
-      )}
       <div className="row">
         <select
           value={ride || ""}
@@ -1034,23 +1056,27 @@ function Board() {
             </option>
           ))}
         </select>
-        <button
-          className="primary"
-          disabled={!ride}
-          onClick={() =>
-            api(path + "/call-next", "POST")
-              .then(() => ok("Đã xử lý hàng chờ"))
-              .catch(error)
-          }
-        >
-          Mời lượt tiếp theo
-        </button>
+        {activeRide && (
+          <div className="flex gap-2 flex-wrap items-center">
+            <span>Mức độ đông:</span>
+            {(["LOW", "MEDIUM", "HIGH"] as const).map((lvl) => (
+              <button
+                key={lvl}
+                className={activeRide.crowd_level === lvl ? "primary" : ""}
+                onClick={() => setCrowd(lvl)}
+              >
+                {crowdText[lvl]}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      <h2>Vé lượt trò chơi đã mua hôm nay</h2>
       <Table
         rows={board.entries || []}
         cols="id sample_code party_size is_priority status"
       />
-      <h2>Lịch sắp tới</h2>
+      <h2>Lịch đặt khung giờ sắp tới</h2>
       <Table rows={board.bookings || []} cols="id party_size start_at end_at" />
     </section>
   );
@@ -1377,6 +1403,8 @@ function ConnectQrPanel({
   );
   const [mode, setMode] = useState<"universal" | "deeplink">("universal");
   const [copied, setCopied] = useState(false);
+  const [qrImg, setQrImg] = useState("");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const loadRuntime = () => {
     setStatus("loading");
@@ -1415,6 +1443,24 @@ function ConnectQrPanel({
     if (!queryUrl) loadRuntime();
   }, [queryUrl]);
 
+  const qrValue = info
+    ? mode === "deeplink"
+      ? info.deep_link
+      : info.app_url
+    : "";
+
+  useEffect(() => {
+    if (!qrValue || !canvasRef.current) {
+      setQrImg("");
+      return;
+    }
+    try {
+      setQrImg(canvasRef.current.toDataURL("image/png"));
+    } catch {
+      setQrImg("");
+    }
+  }, [qrValue, status]);
+
   if (status === "loading") {
     return <p>Đang tải thông tin kết nối máy chủ…</p>;
   }
@@ -1436,7 +1482,6 @@ function ConnectQrPanel({
     );
   }
 
-  const qrValue = mode === "deeplink" ? info.deep_link : info.app_url;
   const copyUrl = () => {
     navigator.clipboard?.writeText(info.server_url).then(() => {
       setCopied(true);
@@ -1444,19 +1489,51 @@ function ConnectQrPanel({
     });
   };
 
+  const downloadQr = () => {
+    const src = canvasRef.current;
+    if (!src) return;
+    const hostSlug = info.server_url
+      .replace(/^https?:\/\//, "")
+      .replace(/[^a-zA-Z0-9.-]+/g, "_")
+      .replace(/_+$/, "");
+    const suffix = mode === "deeplink" ? "android" : "connect";
+    const fileName = `SmartPark-${suffix}-${hostSlug}.png`;
+    src.toBlob((blob) => {
+      if (!blob) return;
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+    }, "image/png");
+  };
+
+  const tabStyle = (active: boolean) => ({
+    padding: "10px 16px",
+    borderRadius: 14,
+    border: active ? "1.5px solid #0f172a" : "1.5px solid #cbd5e1",
+    background: active ? "#0f172a" : "#ffffff",
+    color: active ? "#ffffff" : "#0f172a",
+    fontWeight: 700 as const,
+    cursor: "pointer" as const,
+  });
+
   return (
     <div className="flex flex-col gap-3 items-center text-center">
       <div className="flex gap-2 flex-wrap justify-center">
         <button
           type="button"
-          className={mode === "universal" ? "primary" : ""}
+          style={tabStyle(mode === "universal")}
           onClick={() => setMode("universal")}
         >
           QR chuẩn (App Android &amp; iPhone)
         </button>
         <button
           type="button"
-          className={mode === "deeplink" ? "primary" : ""}
+          style={tabStyle(mode === "deeplink")}
           onClick={() => setMode("deeplink")}
         >
           Camera Android (Mở nhanh App)
@@ -1471,7 +1548,24 @@ function ConnectQrPanel({
           border: "1px solid #e2e8f0",
         }}
       >
-        <QRCodeSVG value={qrValue} size={240} marginSize={4} />
+        <QRCodeCanvas
+          ref={canvasRef}
+          value={qrValue}
+          size={512}
+          marginSize={4}
+          style={{ display: "none" }}
+        />
+        {qrImg ? (
+          <img
+            src={qrImg}
+            alt="Mã QR kết nối Smart Park"
+            width={240}
+            height={240}
+            style={{ display: "block", width: 240, height: 240 }}
+          />
+        ) : (
+          <QRCodeSVG value={qrValue} size={240} marginSize={4} />
+        )}
       </div>
 
       <div className="flex items-center gap-2 flex-wrap justify-center">
@@ -1481,6 +1575,10 @@ function ConnectQrPanel({
         <button type="button" onClick={copyUrl}>
           {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? "Đã chép" : "Sao chép"}
+        </button>
+        <button type="button" onClick={downloadQr}>
+          <Download size={14} />
+          Tải ảnh QR
         </button>
       </div>
 
@@ -1494,12 +1592,14 @@ function ConnectQrPanel({
         <div style={{ textAlign: "left", width: "100%" }}>
           <p>
             <strong>Android (App Smart Park):</strong> Mở ứng dụng → bấm{" "}
-            <strong>Quét QR máy chủ</strong> (ở màn Đăng nhập, màn Mất kết nối
-            hoặc Tài khoản) rồi quét mã trên.
+            <strong>Quét QR</strong> (ở màn Đăng nhập, màn Mất kết nối hoặc Tài
+            khoản) để quét trực tiếp hoặc chọn <strong>ảnh QR đã tải về</strong>{" "}
+            từ thư viện.
           </p>
           <p>
-            <strong>iPhone (Safari PWA):</strong> Quét bằng Camera iPhone → mở
-            Safari → Chia sẻ → Thêm vào Màn hình chính.
+            <strong>iPhone (Safari PWA):</strong> Quét bằng Camera iPhone (hoặc
+            nhấn giữ vào ảnh QR để lưu vào Ảnh) → mở Safari → Chia sẻ → Thêm vào
+            Màn hình chính.
           </p>
         </div>
       ) : (

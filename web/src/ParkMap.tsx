@@ -26,6 +26,11 @@ type Layout = {
   points: Point[];
   reserved: string[];
 };
+const crowdLabels: Record<string, string> = {
+  LOW: "Đang vắng",
+  MEDIUM: "Vừa phải",
+  HIGH: "Đang đông",
+};
 const types: Record<string, string> = {
   gate: "Cổng",
   ticket: "Quầy vé",
@@ -906,10 +911,16 @@ export function ParkMap({
                       {point.ride
                         ? point.ride.status !== "OPEN"
                           ? status[point.ride.status]
-                          : status[point.ride.status] +
-                            " · Chờ khoảng " +
-                            point.ride.estimated_wait_minutes +
-                            " phút"
+                          : [
+                              status[point.ride.status],
+                              crowdLabels[point.ride.crowd_level || "LOW"] ||
+                                "Đang vắng",
+                              point.ride.price
+                                ? Number(point.ride.price).toLocaleString(
+                                    "vi-VN",
+                                  ) + " ₫"
+                                : "Miễn phí",
+                            ].join(" · ")
                         : types[point.kind]}
                     </p>
                   </div>
@@ -931,7 +942,11 @@ export function ParkMap({
                         className="primary"
                         onClick={() => book(point.ride!)}
                       >
-                        Xem & đặt lượt
+                        {point.ride.requires_booking
+                          ? "Đặt khung giờ"
+                          : point.ride.price
+                            ? "Mua lượt chơi"
+                            : "Xem trò chơi"}
                       </button>
                     )}
                     {admin && (

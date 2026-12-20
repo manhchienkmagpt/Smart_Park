@@ -4,6 +4,12 @@ import java.time.Instant
 
 enum class RideStatus { OPEN, CLOSED, MAINTENANCE }
 
+enum class CrowdLevel(val label: String) {
+    LOW("Đang vắng"),
+    MEDIUM("Vừa phải"),
+    HIGH("Đang đông"),
+}
+
 data class Ride(
     val id: Long,
     val name: String,
@@ -17,7 +23,9 @@ data class Ride(
     val status: RideStatus,
     val waitingCount: Int,
     val estimatedWaitMinutes: Int,
-    val walkUpAvailable:Boolean=false,
+    val walkUpAvailable: Boolean = false,
+    val requiresBooking: Boolean = false,
+    val crowdLevel: CrowdLevel = CrowdLevel.LOW,
 )
 
 data class RideSlot(
@@ -59,6 +67,7 @@ data class QueueEntry(
     val vipPassUsed: Int = 0,
     val isPriority: Boolean = false,
     val pricePaid: Long = 0,
+    val entryMode: String = "QUEUE",
 )
 
 data class RideQueueSummary(val rideId: Long, val waiting: Int, val called: Int, val estimatedWaitMinutes: Int)

@@ -83,6 +83,7 @@ import vn.atbm.park.core.designsystem.component.SectionCard
 import vn.atbm.park.core.designsystem.component.StatMetricCard
 import vn.atbm.park.core.designsystem.component.StatusChip
 import vn.atbm.park.core.designsystem.component.resolveColors
+import vn.atbm.park.core.model.CrowdLevel
 import vn.atbm.park.core.model.Ride
 import vn.atbm.park.core.model.ScanAction
 import vn.atbm.park.core.model.ScanResult
@@ -126,8 +127,10 @@ internal fun ScannerRoute(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val actions=ScanAction.entries.filter{it!=ScanAction.RIDE || vm.user?.role==vn.atbm.park.core.model.Role.ADMIN}
-            if(vm.assigned==null)SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val actions = ScanAction.entries.filter {
+                it != ScanAction.RIDE || vm.user?.role == vn.atbm.park.core.model.Role.ADMIN
+            }
+            if (vm.assigned == null && actions.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 actions.forEachIndexed { i, action ->
                     SegmentedButton(
                         selected = s.action == action,
@@ -140,10 +143,27 @@ internal fun ScannerRoute(onBack: () -> Unit) {
             if (s.needsRide) {
                 SectionCard {
                     Text("Trò chơi đang phụ trách", style = MaterialTheme.typography.titleSmall)
-                    if(vm.assigned==null) RidePicker(s.rides, s.selectedRideId, vm::selectRide)
+                    if (vm.assigned == null) RidePicker(s.rides, s.selectedRideId, vm::selectRide)
                     s.selectedRideId?.let { id ->
-                        Text(s.rides.firstOrNull{it.id==id}?.name.orEmpty())
-                        RideBoard(vm,id)
+                        val activeRide = s.rides.firstOrNull { it.id == id }
+                        if (activeRide != null) {
+                            Text(activeRide.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Trạng thái đông / vắng:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CrowdLevel.entries.forEach { lvl ->
+                                    FilterChip(
+                                        selected = activeRide.crowdLevel == lvl,
+                                        enabled = !s.crowdBusy,
+                                        onClick = { vm.updateCrowdLevel(id, lvl) },
+                                        label = { Text(lvl.label) },
+                                    )
+                                }
+                            }
+                            s.crowdNote?.let { note ->
+                                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        RideBoard(vm, id)
                     }
                 }
             }
@@ -355,8 +375,8 @@ internal fun QueueControlRoute(onBack: () -> Unit) {
         }
     }
     ParkScaffold(
-        title = "Điều phối hàng chờ",
-        subtitle = "Mời khách trong danh sách chờ vào chơi",
+        title = "Điều phối trò chơi",
+        subtitle = "Cập nhật mật độ khách tại từng trò chơi",
         onBack = onBack,
         snackbarHostState = snackbar,
         actions = {
@@ -375,57 +395,18 @@ internal fun QueueControlRoute(onBack: () -> Unit) {
                 RidePicker(s.rides, s.selectedRideId, vm::select)
             }
 
-            s.summary?.let { sum ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatMetricCard(
-                        label = "Đang chờ",
-                        value = "${sum.waiting}",
-                        subtitle = "Khách trong hàng",
-                        icon = Icons.Filled.Groups,
-                        tone = ChipTone.Info,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatMetricCard(
-                        label = "Đã gọi",
-                        value = "${sum.called}",
-                        subtitle = "Đang tiến vào cổng",
-                        icon = Icons.Filled.Campaign,
-                        tone = ChipTone.Success,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                StatMetricCard(
-                    label = "Thời gian chờ dự kiến",
-                    value = "~${sum.estimatedWaitMinutes} phút",
-                    subtitle = "Tự động ước tính theo số chỗ mỗi lượt",
-                    icon = Icons.Filled.AccessTime,
-                    tone = ChipTone.Warning,
-                )
-                PrimaryButton(
-                    text = "Mời lượt khách tiếp theo",
-                    onClick = vm::callNext,
-                    loading = s.isBusy,
-                    leadingIcon = Icons.Filled.Campaign,
-                )
-            }
-
-            if (s.lastCalled.isNotEmpty()) {
+            val chosenRide = s.rides.firstOrNull { it.id == s.selectedRideId }
+            if (chosenRide != null) {
                 SectionCard {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Vừa mời ${s.lastCalled.size} khách",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatusChip("Giữ lượt 10 phút", ChipTone.Success)
-                    }
-                    s.lastCalled.forEach { entry ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text("Số thứ tự #${entry.id}", style = MaterialTheme.typography.bodyMedium)
-                            StatusChip("Đã mời vào", ChipTone.Info)
+                    Text("Mật độ khách tại ${chosenRide.name}", style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CrowdLevel.entries.forEach { lvl ->
+                            FilterChip(
+                                selected = chosenRide.crowdLevel == lvl,
+                                enabled = !s.isBusy,
+                                onClick = { vm.updateCrowdLevel(lvl) },
+                                label = { Text(lvl.label) },
+                            )
                         }
                     }
                 }
@@ -445,24 +426,15 @@ fun NavGraphBuilder.staffGraph(navController: NavController) {
 private fun RideBoard(vm:ScannerViewModel,id:Long){
     var board by remember(id){mutableStateOf<vn.atbm.park.core.network.dto.BoardDto?>(null)}
     var error by remember(id){mutableStateOf("")}
-    var calling by remember(id){mutableStateOf(false)}
-    val scope=androidx.compose.runtime.rememberCoroutineScope()
     suspend fun refresh(){
         runCatching{vm.api.board(id)}.onSuccess{board=it;error=""}.onFailure{error="Không tải được bảng vận hành"}
     }
     LaunchedEffect(id){refresh();vn.atbm.park.core.data.ParkEvents.events.collect { refresh() }}
     board?.let { b ->
-        val vip=b.entries.filter{it.status=="WAITING"&&it.isPriority}.sumOf{it.partySize}
-        Text("VIP $vip • Thường ${b.summary.waitingCount-vip} • Đã gọi ${b.summary.calledCount}")
-        androidx.compose.material3.Button(onClick={
-            calling=true
-            scope.launch {
-                runCatching{vm.api.callNext(id)}.onSuccess{refresh()}.onFailure{error="Chưa thể gọi lượt"}
-                calling=false
-            }
-        },enabled=!calling){Text("Mời lượt tiếp theo")}
-        b.entries.filter{it.status=="CALLED"}.forEach {Text("Đã gọi #${it.id} • ${it.sampleCode.orEmpty()} ${it.partySize} khách")}
-        b.bookings.take(5).forEach{Text("Lịch #${it.id} • "+java.time.OffsetDateTime.parse(it.startAt).atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalTime()+" • ${it.partySize} khách")}
+        val activePasses = b.entries.filter { it.status == "CALLED" }
+        Text("Vé lượt chờ quét hôm nay: ${activePasses.size} • Lịch đặt suất: ${b.bookings.size}")
+        activePasses.take(5).forEach { Text("Vé lượt #${it.id} • ${it.partySize} khách" + if (it.isPriority) " VIP" else "") }
+        b.bookings.take(5).forEach{Text("Suất #${it.id} • "+java.time.OffsetDateTime.parse(it.startAt).atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalTime()+" • ${it.partySize} khách")}
     }
     if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
 }

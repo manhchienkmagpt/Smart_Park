@@ -1,9 +1,7 @@
 package vn.atbm.park.core.model
 
 enum class ScanAction(val label: String) {
-    CHECK_IN("Vào / lại"),
-    TEMP_EXIT("Ra tạm"),
-    CHECK_OUT("Ra hẳn"),
+    CHECK_IN("Vào cổng"),
     RIDE("Vào trò chơi"),
 }
 

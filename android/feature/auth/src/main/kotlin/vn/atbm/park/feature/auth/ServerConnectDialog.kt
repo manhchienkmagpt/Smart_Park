@@ -3,6 +3,7 @@ package vn.atbm.park.feature.auth
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,6 +78,7 @@ import vn.atbm.park.core.designsystem.component.ErrorBanner
 import vn.atbm.park.core.designsystem.component.ParkTextField
 import vn.atbm.park.core.designsystem.component.PrimaryButton
 import vn.atbm.park.core.designsystem.component.QrCameraPreview
+import vn.atbm.park.core.designsystem.component.decodeQrFromImageUri
 import javax.inject.Inject
 
 enum class ServerConnectMode(val label: String) {
@@ -117,6 +120,16 @@ class ServerConnectViewModel @Inject constructor(
     fun resumeScanner() {
         lastHandledRaw = null
         _uiState.update { it.copy(scannerPaused = false, error = null) }
+    }
+
+    fun showError(message: String) {
+        _uiState.update { it.copy(isTesting = false, error = message) }
+    }
+
+    fun onQrFromImage(raw: String, onSuccess: (String) -> Unit) {
+        lastHandledRaw = null
+        _uiState.update { it.copy(scannerPaused = false, error = null) }
+        onQrScanned(raw, onSuccess)
     }
 
     fun onQrScanned(raw: String, onSuccess: (String) -> Unit) {
@@ -208,6 +221,21 @@ fun ServerConnectDialog(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> hasCamera = granted }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            decodeQrFromImageUri(context, uri) { result ->
+                result.fold(
+                    onSuccess = { raw -> viewModel.onQrFromImage(raw, onConnected) },
+                    onFailure = { e ->
+                        viewModel.showError(e.message ?: "Không tìm thấy mã QR trong ảnh đã chọn.")
+                    },
+                )
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.resetDialogState()
@@ -389,6 +417,29 @@ fun ServerConnectDialog(
                             onClick = viewModel::resumeScanner,
                             leadingIcon = Icons.Filled.QrCodeScanner,
                         )
+                    }
+
+                    if (!s.isTesting) {
+                        OutlinedButton(
+                            onClick = {
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("server_pick_qr_image"),
+                        ) {
+                            Icon(
+                                Icons.Filled.PhotoLibrary,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Chọn ảnh QR từ thư viện")
+                        }
                     }
                 } else {
                     Text(

@@ -367,7 +367,8 @@ internal fun AdminRidesRoute(onBack: () -> Unit) {
         SectionCard {
             Text(ride.name, style = MaterialTheme.typography.titleLarge)
             Text(
-                "${ride.zone} • ${ride.capacityPerRun} chỗ/lượt • ${if (ride.price == 0L) "Miễn phí" else formatVnd(ride.price)} • Đang chờ: ${ride.waitingCount}",
+                "${ride.zone} • ${ride.capacityPerRun} chỗ/lượt • ${if (ride.price == 0L) "Miễn phí" else formatVnd(ride.price)} • ${ride.crowdLevel.label}" +
+                    if (ride.requiresBooking) " • Đặt khung giờ" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -380,14 +381,16 @@ internal fun AdminRidesRoute(onBack: () -> Unit) {
                     )
                 }
             }
-            OutlinedButton(
-                onClick = { vm.generateSlots(ride, parkToday().plusDays(7)) },
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Icon(Icons.Filled.CalendarMonth, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Mở khung giờ ngày ${parkToday().plusDays(7).display()}")
+            if (ride.requiresBooking) {
+                OutlinedButton(
+                    onClick = { vm.generateSlots(ride, parkToday().plusDays(7)) },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Filled.CalendarMonth, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Mở khung giờ ngày ${parkToday().plusDays(7).display()}")
+                }
             }
         }
     }

@@ -47,6 +47,7 @@ def _in(col: str, values: tuple[str, ...]) -> str:
 ROLES = ("VISITOR", "STAFF", "ADMIN")
 TICKET_STATUSES = ("ISSUED", "CHECKED_IN", "TEMP_OUT", "CHECKED_OUT", "CANCELLED")
 RIDE_STATUSES = ("OPEN", "CLOSED", "MAINTENANCE")
+CROWD_LEVELS = ("LOW", "MEDIUM", "HIGH")
 BOOKING_STATUSES = ("BOOKED", "USED", "CANCELLED")
 QUEUE_STATUSES = ("WAITING", "CALLED", "RIDDEN", "CANCELLED", "EXPIRED")
 TX_TYPES = ("TOPUP", "PAYMENT", "REFUND")
@@ -220,8 +221,15 @@ class Ride(Base):
     deleted_by: Mapped[int | None] = mapped_column(BigInteger)
     booking_quota_percent: Mapped[int] = mapped_column(Integer, server_default="50")
     boarding_minutes: Mapped[int] = mapped_column(Integer, server_default="2")
+    requires_booking: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    crowd_level: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="LOW"
+    )
     __table_args__ = (
         CheckConstraint(_in("status", RIDE_STATUSES), name="status_valid"),
+        CheckConstraint(_in("crowd_level", CROWD_LEVELS), name="crowd_level_valid"),
         CheckConstraint("duration_minutes > 0", name="duration_positive"),
         CheckConstraint("capacity_per_run > 0", name="capacity_positive"),
         CheckConstraint("price >= 0", name="price_nonneg"),

@@ -74,6 +74,7 @@ import vn.atbm.park.core.designsystem.component.RideBannerImage
 import vn.atbm.park.core.designsystem.component.StatusChip
 import vn.atbm.park.core.designsystem.formatVnd
 import vn.atbm.park.core.designsystem.theme.ParkTheme
+import vn.atbm.park.core.model.CrowdLevel
 import vn.atbm.park.core.model.Ride
 import vn.atbm.park.core.model.RideStatus
 import javax.inject.Inject
@@ -105,6 +106,12 @@ internal fun RideStatus.label(): Pair<String, ChipTone> = when (this) {
     RideStatus.MAINTENANCE -> "Bảo trì" to ChipTone.Warning
 }
 
+internal fun CrowdLevel.chip(): Pair<String, ChipTone> = when (this) {
+    CrowdLevel.LOW -> label to ChipTone.Success
+    CrowdLevel.MEDIUM -> label to ChipTone.Warning
+    CrowdLevel.HIGH -> label to ChipTone.Danger
+}
+
 @Composable
 internal fun RidesRoute(visitor:Boolean,onBack: () -> Unit, onOpen: (Long) -> Unit, onMyRides: () -> Unit) {
     val vm: RidesViewModel = hiltViewModel()
@@ -124,7 +131,7 @@ internal fun RidesRoute(visitor:Boolean,onBack: () -> Unit, onOpen: (Long) -> Un
             val matchesChip = when (selectedFilter) {
                 "ALL" -> true
                 "OPEN" -> ride.status == RideStatus.OPEN
-                "NO_WAIT" -> ride.status == RideStatus.OPEN && ride.waitingCount == 0
+                "LOW_CROWD" -> ride.status == RideStatus.OPEN && ride.crowdLevel == CrowdLevel.LOW
                 else -> ride.zone.equals(selectedFilter, ignoreCase = true)
             }
             matchesQuery && matchesChip
@@ -176,9 +183,9 @@ internal fun RidesRoute(visitor:Boolean,onBack: () -> Unit, onOpen: (Long) -> Un
                             }
                             item {
                                 FilterChip(
-                                    selected = selectedFilter == "NO_WAIT",
-                                    onClick = { selectedFilter = "NO_WAIT" },
-                                    label = { Text("Không phải chờ") },
+                                    selected = selectedFilter == "LOW_CROWD",
+                                    onClick = { selectedFilter = "LOW_CROWD" },
+                                    label = { Text("Đang vắng") },
                                 )
                             }
                             items(zones) { zone ->
@@ -253,8 +260,14 @@ internal fun RideCard(ride: Ride, onClick: () -> Unit, modifier: Modifier = Modi
                         )
                     }
                 }
+                val crowdBg = when {
+                    ride.status != RideStatus.OPEN -> Color(0xCC334155)
+                    ride.crowdLevel == CrowdLevel.LOW -> Color(0xE6065F46)
+                    ride.crowdLevel == CrowdLevel.MEDIUM -> Color(0xE6B45309)
+                    else -> Color(0xE6991B1B)
+                }
                 Surface(
-                    color = if (ride.waitingCount == 0) Color(0xE6065F46) else Color(0xD90F172A),
+                    color = crowdBg,
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
                 ) {
@@ -265,10 +278,25 @@ internal fun RideCard(ride: Ride, onClick: () -> Unit, modifier: Modifier = Modi
                     ) {
                         Icon(Icons.Filled.AccessTime, null, tint = Color.White, modifier = Modifier.size(14.dp))
                         Text(
-                            if (ride.waitingCount == 0) "Không phải chờ"
-                            else "${ride.waitingCount} khách • ~${ride.estimatedWaitMinutes} phút",
+                            if (ride.status != RideStatus.OPEN) label else ride.crowdLevel.label,
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                if (ride.requiresBooking) {
+                    Surface(
+                        color = Color(0xD91D4ED8),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    ) {
+                        Text(
+                            "Đặt khung giờ",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         )
                     }
                 }

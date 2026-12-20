@@ -8,6 +8,7 @@ import vn.atbm.park.core.model.AdminUser
 import vn.atbm.park.core.model.AuditEntry
 import vn.atbm.park.core.model.Booking
 import vn.atbm.park.core.model.BookingStatus
+import vn.atbm.park.core.model.CrowdLevel
 import vn.atbm.park.core.model.ParkSchedule
 import vn.atbm.park.core.model.ParkStats
 import vn.atbm.park.core.model.QrCode
@@ -122,6 +123,8 @@ internal fun RideDto.toModel() =
         price = price,
         status = enumOr(status, RideStatus.CLOSED),
         walkUpAvailable = walkUpAvailable,
+        requiresBooking = requiresBooking,
+        crowdLevel = enumOr(crowdLevel, CrowdLevel.LOW),
         waitingCount = waitingCount,
         estimatedWaitMinutes = estimatedWaitMinutes,
     )
@@ -157,6 +160,7 @@ internal fun QueueEntryDto.toModel() =
         vipPassUsed = vipPassUsed,
         isPriority = isPriority,
         pricePaid = pricePaid,
+        entryMode = entryMode,
     )
 
 internal fun RideQueueDto.toModel() =

@@ -744,8 +744,8 @@ private fun FeaturedRideSnapCard(
                 ) {
                     Icon(Icons.Filled.AccessTime, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
                     Text(
-                        if (ride.waitingCount == 0) "Vào chơi ngay • Không phải chờ"
-                        else "Chờ ~${ride.estimatedWaitMinutes} phút (${ride.waitingCount} khách)",
+                        if (!isOpen) "Tạm nghỉ"
+                        else ride.crowdLevel.label + if (ride.requiresBooking) " • Đặt khung giờ" else "",
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,

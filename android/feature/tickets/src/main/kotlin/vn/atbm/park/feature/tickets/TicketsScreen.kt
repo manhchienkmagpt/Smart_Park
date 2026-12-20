@@ -66,15 +66,14 @@ import vn.atbm.park.core.model.TicketStatus
 
 internal fun batchEligible(selected:List<Long>,tickets:List<Ticket>,ticket:Ticket):Boolean {
     if(ticket.id in selected)return true
-    val inside=selected.firstOrNull()?.let{ id->tickets.firstOrNull{it.id==id}?.status==TicketStatus.CHECKED_IN }
-    return selected.size<10 && (inside==null || inside==(ticket.status==TicketStatus.CHECKED_IN))
+    return selected.size<10 && ticket.status==TicketStatus.ISSUED
 }
 
 internal fun TicketStatus.label(): Pair<String, ChipTone> = when (this) {
     TicketStatus.ISSUED -> "Chưa sử dụng" to ChipTone.Info
-    TicketStatus.TEMP_OUT -> "Tạm ra ngoài" to ChipTone.Warning
-    TicketStatus.CHECKED_IN -> "Đang trong công viên" to ChipTone.Success
-    TicketStatus.CHECKED_OUT -> "Đã ra về" to ChipTone.Neutral
+    TicketStatus.TEMP_OUT -> "Đã vào cổng" to ChipTone.Success
+    TicketStatus.CHECKED_IN -> "Đã vào cổng" to ChipTone.Success
+    TicketStatus.CHECKED_OUT -> "Đã hoàn tất" to ChipTone.Neutral
     TicketStatus.CANCELLED -> "Đã huỷ" to ChipTone.Danger
     TicketStatus.EXPIRED -> "Hết hạn" to ChipTone.Warning
 }
@@ -202,7 +201,7 @@ internal fun TicketsRoute(onBack: () -> Unit, onBuy: () -> Unit, onShowQr: (List
             }
 
             items(filteredTickets.sortedByDescending { it.orderId ?: 0L }, key = { it.id }) { ticket ->
-                if(ticket.visitDate==parkToday() && ticket in activeTickets){
+                if(ticket.visitDate==parkToday() && ticket.status==TicketStatus.ISSUED){
                     Row(verticalAlignment=Alignment.CenterVertically){
                         androidx.compose.material3.Checkbox(ticket.id in selection,{ selected->
                             selection=if(selected)selection+ticket.id else selection-ticket.id
@@ -225,7 +224,7 @@ internal fun TicketCard(ticket: Ticket, onShowQr: () -> Unit, onCancel: () -> Un
     val (label, tone) = ticket.status.label()
     val palette = tone.resolveColors()
     val today = parkToday()
-    val qrAvailable = ticket.visitDate == today && ticket.status in setOf(TicketStatus.ISSUED, TicketStatus.TEMP_OUT, TicketStatus.CHECKED_IN)
+    val qrAvailable = ticket.visitDate == today && ticket.status == TicketStatus.ISSUED
     val canCancel = ticket.status == TicketStatus.ISSUED && !ticket.visitDate.isBefore(today)
 
     TicketPassCard(
@@ -294,7 +293,7 @@ internal fun TicketCard(ticket: Ticket, onShowQr: () -> Unit, onCancel: () -> Un
                         Icon(Icons.Filled.QrCode2, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if(ticket.status==TicketStatus.CHECKED_IN) "QR ra cổng" else "QR vào cổng",
+                            "QR vào cổng",
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -303,6 +302,8 @@ internal fun TicketCard(ticket: Ticket, onShowQr: () -> Unit, onCancel: () -> Un
                         when {
                             ticket.status == TicketStatus.ISSUED && !ticket.visitDate.isBefore(today) ->
                                 "Mã QR tự kích hoạt vào ngày ${ticket.visitDate.display()}"
+                            ticket.status == TicketStatus.CHECKED_IN ->
+                                "Đã vào cổng · Hợp lệ chơi các trò hôm nay"
                             ticket.status == TicketStatus.CHECKED_OUT -> "Chuyến tham quan đã hoàn tất"
                             ticket.status == TicketStatus.CANCELLED -> "Vé đã được hoàn tiền vào ví"
                             else -> "Vé không còn hiệu lực quét cổng"

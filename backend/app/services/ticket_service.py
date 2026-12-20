@@ -229,10 +229,12 @@ async def batch_ticket_qr(db, user, ids):
         )
     ).all()
     states = {t.status for t in tickets}
-    if len(tickets) != len(ids) or not (
-        states <= {"ISSUED", "TEMP_OUT"} or states == {"CHECKED_IN"}
-    ):
-        raise AppError(409, "QR_NOT_AVAILABLE", "Chọn vé hôm nay cùng chiều qua cổng")
+    if len(tickets) != len(ids) or states != {"ISSUED"}:
+        raise AppError(
+            409,
+            "QR_NOT_AVAILABLE",
+            "Chỉ chọn các vé chưa check-in trong ngày hôm nay",
+        )
     token, exp = get_qr_signer().issue_batch(ids, user.id)
     return QrOut(
         qr_token=token,
@@ -322,15 +324,11 @@ async def cancel(db, user, ticket_id, manual=False):
 
 async def ticket_qr(db: AsyncSession, user: User, ticket_id: int) -> QrOut:
     t = await get_own_ticket(db, user.id, ticket_id)
-    if t.visit_date != park_today() or t.status not in (
-        "ISSUED",
-        "CHECKED_IN",
-        "TEMP_OUT",
-    ):
+    if t.visit_date != park_today() or t.status != "ISSUED":
         raise AppError(
             409,
             "QR_NOT_AVAILABLE",
-            "Chỉ tạo QR cho vé còn hiệu lực trong ngày tham quan",
+            "Chỉ tạo QR vào cổng cho vé chưa sử dụng trong ngày tham quan",
         )
     token, exp = get_qr_signer().issue("TICKET", t.id, user.id)
     return QrOut(

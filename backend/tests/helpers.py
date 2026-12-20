@@ -69,7 +69,11 @@ async def create_ticket_type(price: int = 200_000) -> int:
 
 
 async def create_ride(
-    price: int = 0, capacity_per_run: int = 4, slot_capacity: int = 5, slot_in_minutes: int = 120
+    price: int = 0,
+    capacity_per_run: int = 4,
+    slot_capacity: int = 5,
+    slot_in_minutes: int = 120,
+    requires_booking: bool = True,
 ) -> tuple[int, int]:
     """Tạo trò chơi + một khung giờ hôm nay (hoặc sớm nhất có thể) → (ride_id, slot_id)."""
     async with SessionLocal() as db:
@@ -78,6 +82,7 @@ async def create_ride(
             duration_minutes=5,
             capacity_per_run=capacity_per_run,
             price=price,
+            requires_booking=requires_booking,
         )
         db.add(ride)
         await db.flush()

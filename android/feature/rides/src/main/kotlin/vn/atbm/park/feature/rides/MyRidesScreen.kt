@@ -103,8 +103,8 @@ internal class MyRidesViewModel @Inject constructor(private val repository: Ride
         }
     }
 
-    fun cancelBooking(id: Long) = act("Đã huỷ lượt đặt chỗ") { repository.cancelBooking(id).map { } }
-    fun leaveQueue(id: Long) = act("Đã rời hàng chờ") { repository.leaveQueue(id) }
+    fun cancelBooking(id: Long) = act("Đã huỷ lượt đặt chỗ và hoàn tiền") { repository.cancelBooking(id).map { } }
+    fun leaveQueue(id: Long) = act("Đã huỷ vé lượt và hoàn tiền về ví") { repository.leaveQueue(id) }
     fun messageShown() = _uiState.update { it.copy(message = null) }
 
     private fun act(successMsg: String, block: suspend () -> Result<Unit>) {
@@ -133,7 +133,7 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
 
     ParkScaffold(
         title = "Lượt chơi của tôi",
-        subtitle = "${s.queue.size} hàng chờ • ${s.bookings.size} lịch đặt",
+        subtitle = "${s.queue.size} vé lượt • ${s.bookings.size} lịch đặt",
         onBack = onBack,
         snackbarHostState = snackbar,
         actions = {
@@ -151,14 +151,14 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
                     onClick = { tabIndex = 0 },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
                 ) {
-                    Text("Hàng chờ ảo (${s.queue.size})")
+                    Text("Vé lượt đã mua (${s.queue.size})")
                 }
                 SegmentedButton(
                     selected = tabIndex == 1,
                     onClick = { tabIndex = 1 },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                 ) {
-                    Text("Lượt đã đặt (${s.bookings.size})")
+                    Text("Lịch đặt suất (${s.bookings.size})")
                 }
             }
 
@@ -174,41 +174,43 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
                     if (s.queue.isEmpty() && !s.isLoading) {
                         item {
                             EmptyState(
-                                title = "Chưa xếp hàng trò chơi nào",
-                                message = "Mở chi tiết một trò chơi đang hoạt động để lấy số thứ tự hàng chờ ảo.",
+                                title = "Chưa có vé lượt trò chơi nào",
+                                message = "Mở chi tiết trò chơi tính phí để mua lượt chơi và nhận mã QR dùng trong ngày.",
                                 icon = Icons.Filled.Groups,
                             )
                         }
                     }
                     items(s.queue, key = { "q${it.id}" }) { e ->
                         val isCalled = e.status == QueueStatus.CALLED
-                        val tone = if (isCalled) ChipTone.Success else ChipTone.Info
+                        val isRidden = e.status == QueueStatus.RIDDEN
+                        val tone = when {
+                            isCalled -> ChipTone.Success
+                            isRidden -> ChipTone.Neutral
+                            else -> ChipTone.Info
+                        }
                         TicketPassCard(
                             accentStripeColor = tone.resolveColors().content,
                             upperContent = {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "HÀNG CHỜ ẢO • #${e.id}",
+                                        "VÉ LƯỢT TRÒ CHƠI • #${e.id}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f),
                                     )
                                     StatusChip(
-                                        text = if (isCalled) "Đến lượt bạn!" else "Vị trí #${e.position ?: "-"}",
+                                        text = when {
+                                            isCalled -> "Sẵn sàng vào chơi"
+                                            isRidden -> "Đã chơi"
+                                            else -> "Đang chờ"
+                                        },
                                         tone = tone,
                                     )
                                 }
                                 Text(e.rideName+" • ${e.partySize} khách"+if(e.isPriority)" VIP" else "", style = MaterialTheme.typography.titleLarge)
-                                if (e.status == QueueStatus.WAITING) {
+                                if (isCalled) {
                                     Text(
-                                        "Thời gian chờ ước tính: ~${e.estimatedWaitMinutes ?: 0} phút",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                e.calledAt?.let {
-                                    Text(
-                                        "Được gọi lúc ${it.displayTime()} — vui lòng quét QR tại cổng trò chơi trong 10 phút.",
+                                        "Hợp lệ cả ngày hôm nay — mở mã QR khi tới cổng trò chơi.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = tone.resolveColors().content,
                                         fontWeight = FontWeight.SemiBold,
@@ -233,17 +235,19 @@ internal fun MyRidesRoute(onBack: () -> Unit, onBookingQr: (Long) -> Unit, onQue
                                         }
                                     } else {
                                         Text(
-                                            "Mã QR mở khi nhân viên gọi tới lượt",
+                                            if (isRidden) "Vé lượt này đã được sử dụng" else "Vé lượt không còn hiệu lực",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
-                                    TextButton(
-                                        onClick = { vm.leaveQueue(e.id) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                    ) {
-                                        Text(if(isCalled)"Bỏ lượt (không hoàn)" else "Rời hàng", color = MaterialTheme.colorScheme.error)
+                                    if (isCalled || e.status == QueueStatus.WAITING) {
+                                        TextButton(
+                                            onClick = { vm.leaveQueue(e.id) },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                        ) {
+                                            Text("Huỷ & hoàn tiền", color = MaterialTheme.colorScheme.error)
+                                        }
                                     }
                                 }
                             },

@@ -139,9 +139,27 @@ def _ride_out(ride: Ride, waiting: int, called: int = 0) -> RideOut:
     out.waiting_count = waiting
     out.estimated_wait_minutes = estimate_wait(waiting + called, ride)
     out.walk_up_available = (
-        ride.status == "OPEN" and waiting == 0 and called < queue_capacity(ride)
+        ride.status == "OPEN" and not ride.requires_booking and ride.price > 0
     )
     return out
+
+
+async def set_crowd_level(
+    db: AsyncSession, staff: User, ride_id: int, crowd_level: str
+) -> RideOut:
+    await coordinate(db, ride=ride_id)
+    ride = await get_ride(db, ride_id)
+    ride.crowd_level = crowd_level
+    audit(
+        db,
+        "RIDE_CROWD_UPDATED",
+        user_id=staff.id,
+        ride_id=ride_id,
+        crowd_level=crowd_level,
+    )
+    emit(db, "RIDE_STATUS_CHANGED", ride=ride_id)
+    await db.commit()
+    return await ride_detail(db, ride_id)
 
 
 async def list_rides(db: AsyncSession) -> list[RideOut]:
@@ -257,6 +275,12 @@ async def book(
     await db.refresh(ride)
     if ride.status != "OPEN":
         raise AppError(409, "RIDE_NOT_OPEN", "Trò chơi đang tạm ngừng hoạt động")
+    if not ride.requires_booking:
+        raise AppError(
+            409,
+            "NO_BOOKING_REQUIRED",
+            "Trò chơi này vào chơi trực tiếp, không cần đặt khung giờ trước",
+        )
     if ride.capacity_per_run * ride.booking_quota_percent // 100 == 0:
         raise AppError(409, "SLOT_FULL", "Trò chơi không nhận đặt lịch")
     if slot.start_at <= utcnow():
@@ -467,32 +491,44 @@ async def join_queue(
         raise AppError(409, "RIDE_NOT_OPEN", "Trò chơi đang tạm ngừng hoạt động")
     if not await _has_ticket(db, user.id, park_today(), ("CHECKED_IN",)):
         raise AppError(
-            409, "NOT_CHECKED_IN", "Bạn cần check-in vào công viên trước khi xếp hàng"
-        )
-    active = (
-        await db.execute(
-            select(func.count())
-            .select_from(QueueEntry)
-            .where(
-                QueueEntry.user_id == user.id,
-                QueueEntry.status.in_(("WAITING", "CALLED")),
-            )
-        )
-    ).scalar_one()
-    if active >= MAX_ACTIVE_QUEUES:
-        raise AppError(
-            409, "QUEUE_LIMIT", "Chỉ được xếp hàng tối đa 2 trò chơi cùng lúc"
+            409, "NOT_CHECKED_IN", "Bạn cần check-in vào công viên trước khi chơi"
         )
     if not await ticket_service.park_open_now(db):
         raise AppError(409, "PARK_CLOSED", "Công viên đóng cửa")
     size = data.party_size
-    if size > queue_capacity(ride):
-        raise AppError(409, "GROUP_LIMIT", "Nhóm vượt sức chứa hàng chờ")
-    if walk and (
-        await people(db, ride_id, "WAITING")
-        or size + await people(db, ride_id, "CALLED") > queue_capacity(ride)
-    ):
-        raise AppError(409, "BUSY", "Vui lòng xếp hàng")
+    if walk:
+        if ride.requires_booking:
+            raise AppError(
+                409,
+                "BOOKING_REQUIRED",
+                "Trò chơi này chạy theo suất cố định, vui lòng đặt khung giờ",
+            )
+        if ride.price == 0:
+            raise AppError(
+                409,
+                "FREE_RIDE",
+                "Trò chơi miễn phí — sau khi vào cổng bạn có thể vào chơi trực tiếp không cần mua lượt QR",
+            )
+        if size > ride.capacity_per_run:
+            raise AppError(409, "GROUP_LIMIT", "Số người vượt sức chứa trò chơi")
+    else:
+        active = (
+            await db.execute(
+                select(func.count())
+                .select_from(QueueEntry)
+                .where(
+                    QueueEntry.user_id == user.id,
+                    QueueEntry.status.in_(("WAITING", "CALLED")),
+                    QueueEntry.entry_mode != "WALK_UP",
+                )
+            )
+        ).scalar_one()
+        if active >= MAX_ACTIVE_QUEUES:
+            raise AppError(
+                409, "QUEUE_LIMIT", "Chỉ được xếp hàng tối đa 2 trò chơi cùng lúc"
+            )
+        if size > queue_capacity(ride):
+            raise AppError(409, "GROUP_LIMIT", "Nhóm vượt sức chứa hàng chờ")
     ids = await allocate(db, user.id, park_today(), size, data.use_vip_pass)
     entry = QueueEntry(
         ride_id=ride_id,
@@ -554,7 +590,7 @@ async def leave_queue(db: AsyncSession, user: User, entry_id: int) -> None:
     e = await get_own_entry(db, user.id, entry_id, for_update=True)
     if e.status not in ("WAITING", "CALLED"):
         raise AppError(409, "CANNOT_LEAVE", "Lượt xếp hàng đã kết thúc")
-    if e.status == "WAITING":
+    if e.status == "WAITING" or (e.entry_mode == "WALK_UP" and e.status == "CALLED"):
         await refund_ride(db, e)
     else:
         e.status = "CANCELLED"
@@ -565,7 +601,10 @@ async def leave_queue(db: AsyncSession, user: User, entry_id: int) -> None:
 
 async def queue_qr(db: AsyncSession, user: User, entry_id: int) -> QrOut:
     e = await get_own_entry(db, user.id, entry_id)
-    if (
+    if e.entry_mode == "WALK_UP":
+        if e.status != "CALLED" or park_date_of(e.joined_at) != park_today():
+            raise AppError(409, "QR_NOT_AVAILABLE", "Vé lượt trò chơi không còn hiệu lực")
+    elif (
         e.status != "CALLED"
         or not e.called_at
         or e.called_at + CALLED_TIMEOUT <= utcnow()

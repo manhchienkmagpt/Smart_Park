@@ -235,6 +235,8 @@ class QrPublicKeyOut(BaseModel):
 # ------------------------------------------------------------------ Trò chơi
 class RideOut(ORM):
     walk_up_available: bool = False
+    requires_booking: bool = False
+    crowd_level: Literal["LOW", "MEDIUM", "HIGH"] = "LOW"
     booking_quota_percent: int = Field(50, ge=0, le=100)
     boarding_minutes: int = Field(2, ge=0, le=60)
     id: int
@@ -309,7 +311,7 @@ class QueueEntryOut(BaseModel):
 # ------------------------------------------------------------------ Nhân viên
 class ScanIn(BaseModel):
     qr_token: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
-    action: Literal["CHECK_IN", "TEMP_EXIT", "CHECK_OUT", "RIDE"]
+    action: Literal["CHECK_IN", "RIDE"]
     ride_id: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
@@ -377,9 +379,15 @@ class TicketTypePatch(BaseModel):
     is_active: bool | None = None
 
 
+class CrowdLevelIn(BaseModel):
+    crowd_level: Literal["LOW", "MEDIUM", "HIGH"]
+
+
 class RideIn(BaseModel):
     booking_quota_percent: int = Field(50, ge=0, le=100)
     boarding_minutes: int = Field(2, ge=0, le=60)
+    requires_booking: bool = False
+    crowd_level: Literal["LOW", "MEDIUM", "HIGH"] = "LOW"
     name: ShortText
     description: LongText = ""
     image_url: Annotated[str, StringConstraints(pattern=r"^(https://[^\s]{1,500}|/app/park/img_ride_[a-z]+\.jpg)$")] | None = None
@@ -396,6 +404,8 @@ class RidePatch(BaseModel):
     impact_token: str | None = None
     booking_quota_percent: int = Field(50, ge=0, le=100)
     boarding_minutes: int = Field(2, ge=0, le=60)
+    requires_booking: bool | None = None
+    crowd_level: Literal["LOW", "MEDIUM", "HIGH"] | None = None
     name: ShortText | None = None
     description: LongText | None = None
     image_url: Annotated[str, StringConstraints(pattern=r"^(https://[^\s]{1,500}|/app/park/img_ride_[a-z]+\.jpg)$")] | None = None

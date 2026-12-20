@@ -243,6 +243,7 @@ async def main() -> int:
                     capacity_per_run=cap,
                     price=price,
                     image_url=img_url,
+                    requires_booking=(name == "Rạp phim 5D"),
                 )
                 db.add(ride)
                 await db.flush()
@@ -259,6 +260,8 @@ async def main() -> int:
             ):
                 await place_ride(db, ride, node)
                 await db.flush()
+            if not ride.requires_booking:
+                continue
             for d in range(7):
                 day = today + timedelta(days=d)
                 if await db.get(OperatingSchedule, day):

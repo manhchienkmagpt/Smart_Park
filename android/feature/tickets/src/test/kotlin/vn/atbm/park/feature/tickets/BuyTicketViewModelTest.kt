@@ -114,8 +114,8 @@ class BuyTicketViewModelTest {
     }
 
     @Test
-    fun groupSelectionRequiresOneDirection() {
-        val issued =
+    fun groupSelectionOnlyAllowsIssuedTickets() {
+        val issued1 =
             Ticket(
                 1,
                 "Vé",
@@ -125,11 +125,11 @@ class BuyTicketViewModelTest {
                 null,
                 null,
             )
-        val inside = issued.copy(id = 2, status = vn.atbm.park.core.model.TicketStatus.CHECKED_IN)
-        val outside = issued.copy(id = 3, status = vn.atbm.park.core.model.TicketStatus.TEMP_OUT)
-        val list = listOf(issued, inside, outside)
+        val inside = issued1.copy(id = 2, status = vn.atbm.park.core.model.TicketStatus.CHECKED_IN)
+        val issued2 = issued1.copy(id = 3, status = vn.atbm.park.core.model.TicketStatus.ISSUED)
+        val list = listOf(issued1, inside, issued2)
         assertEquals(false, batchEligible(listOf(1), list, inside))
-        assertEquals(true, batchEligible(listOf(1), list, outside))
-        assertEquals(false, batchEligible(listOf(1, 4, 5, 6, 7, 8, 9, 10, 11, 12), list, outside))
+        assertEquals(true, batchEligible(listOf(1), list, issued2))
+        assertEquals(false, batchEligible(listOf(1, 4, 5, 6, 7, 8, 9, 10, 11, 12), list, issued2))
     }
 }

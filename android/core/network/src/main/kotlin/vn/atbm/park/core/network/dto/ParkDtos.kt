@@ -92,6 +92,13 @@ data class RideDto(
     @SerialName("waiting_count") val waitingCount: Int = 0,
     @SerialName("estimated_wait_minutes") val estimatedWaitMinutes: Int = 0,
     @SerialName("walk_up_available") val walkUpAvailable: Boolean = false,
+    @SerialName("requires_booking") val requiresBooking: Boolean = false,
+    @SerialName("crowd_level") val crowdLevel: String = "LOW",
+)
+
+@Serializable
+data class CrowdLevelRequest(
+    @SerialName("crowd_level") val crowdLevel: String,
 )
 
 @Serializable
@@ -147,6 +154,7 @@ data class QueueEntryDto(
     @SerialName("vip_pass_used") val vipPassUsed: Int = 0,
     @SerialName("is_priority") val isPriority: Boolean = false,
     @SerialName("price_paid") val pricePaid: Long = 0,
+    @SerialName("entry_mode") val entryMode: String = "QUEUE",
 )
 
 @Serializable

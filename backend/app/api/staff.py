@@ -11,10 +11,12 @@ from app.core.ratelimit import client_ip
 from app.core.rbac import Perm, effective
 from app.models import GateLog, Ticket, User
 from app.schemas import (
+    CrowdLevelIn,
     PosOrderIn,
     PosTopupIn,
     QueueCallOut,
     RideOperationalOut,
+    RideOut,
     RideQueueOut,
     ScanIn,
     ScanOut,
@@ -75,6 +77,14 @@ def check_ride(staff, rid):
 async def board(ride_id: int, staff: QueueStaff, db: DB):
     check_ride(staff, ride_id)
     return await ride_service.board(db, ride_id)
+
+
+@router.patch("/rides/{ride_id}/crowd-level", response_model=RideOut)
+async def update_crowd_level(
+    ride_id: int, data: CrowdLevelIn, staff: CurrentUser, db: DB
+):
+    check_ride(staff, ride_id)
+    return await ride_service.set_crowd_level(db, staff, ride_id, data.crowd_level)
 
 
 @router.get("/customers")

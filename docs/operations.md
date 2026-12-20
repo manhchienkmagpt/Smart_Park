@@ -24,9 +24,9 @@ Chọn **Xóa** để xem ảnh hưởng. Hệ thống xóa vĩnh viễn mục c
 
 ## Bán vé, ca trực và sự cố
 
-- Trên Android, chọn ngày và tối đa 10 vé. Khách có thể trả bằng ví hoặc tạo lệnh thanh toán. Chọn nhiều vé cùng chiều để qua cổng. Vé ra tạm dùng lại chế độ vào cổng.
+- Trên Android, chọn ngày và tối đa 10 vé. Khách có thể trả bằng ví hoặc tạo lệnh thanh toán. Chọn nhiều vé `ISSUED` hôm nay để qua cổng theo nhóm; mỗi vé chỉ check-in vào cổng 1 lần (không cần quét check-out).
 - Trên POS, tra cứu chính xác email hoặc số điện thoại, chọn khách, kiểm tra số tiền đã nhận và xác nhận bán hoặc nạp. Các khoản nạp không được tính vào doanh thu. Hoàn vé sẽ ghi có ví khách.
-- Một nhóm VIP cần đủ một vé còn lượt cho mỗi người. Khi rời hàng trước khi được gọi, khách nhận lại tiền hoặc lượt ưu tiên. Khi đã được gọi, thời hạn là 10 phút. Khách tự bỏ lượt sẽ mất phí hoặc lượt.
+- Trò chơi chia 3 chế độ theo `requires_booking` và `price`: miễn phí vào tự do (không cần QR/đặt chỗ), có phụ phí vào tự do (mua vé lượt `walk-up` dùng cả ngày hôm nay, hủy trước khi quét để hoàn tiền/VIP), và suất giờ cố định (`requires_booking = true`, ví dụ *Rạp phim 5D*). Nhân viên chốt trò chơi cập nhật mức độ đông khách (`Đang vắng`/`Vừa phải`/`Đang đông`) qua `PATCH /api/v1/staff/rides/{id}/crowd-level`. Một nhóm VIP cần đủ một vé còn lượt cho mỗi người.
 - Khi đóng ngày hoặc bảo trì, xem số vé, lượt chơi, lệnh giữ chỗ và tiền hoàn. Gửi lại `impact_token` với `cancel_and_refund=true`. Nếu có người vừa mua vé hay thay đổi lượt, tải lại bản xem trước. Đóng trò chơi chỉ ảnh hưởng đến các lượt chơi của trò đó.
 - Ngày hoạt động dùng múi giờ Asia/Ho_Chi_Minh. Cắt bán trước khi đóng cửa 30 phút. Lệnh giữ vé hết hạn sau tối đa 15 phút. Quy trình nền chạy mỗi 30 giây.
 
